@@ -5,7 +5,7 @@ import { Game, METRICS, PHYSICS, viewportLayout } from '../public/engine.mjs';
 import { LEVEL3_TEST_SCORE, createLevel3Chunk, pipePose, pipeShaftLength, pipeBounds, level3PipeHits } from '../public/difficulty.mjs';
 import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 
-export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
+export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
   const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map();
   let rect = { width, height }, now = 0, document, focused = true;
   function makeContext() {
@@ -40,6 +40,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   }
   document = {
     documentElement:{requestFullscreen:fullscreenRequest},
+    exitFullscreen:fullscreenExit, fullscreenEnabled, fullscreenElement:null,
     hasFocus:()=>focused,
     activeElement:elements.get('game'), getElementById:id=>elements.get(id)||null,
     addEventListener(type,fn) { events.set(type,fn); },
@@ -63,6 +64,8 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
   return {controller,elements,events,stored,images,
+    setFullscreen(active){document.fullscreenElement=active?document.documentElement:null;events.get('fullscreenchange')();},
+    activeElement:()=>document.activeElement,
     tick(seconds,frameLag=0) { now+=seconds*1000; frames.shift()(now-frameLag*1000); },
     elapse(seconds) { now+=seconds*1000; },
     visibility(hidden) { document.hidden=hidden; events.get('visibilitychange')(); },
@@ -358,6 +361,34 @@ export async function checkDeviceInvariantGameplay(){
   assert.ok(css.includes('user-select:none')&&css.includes('-webkit-touch-callout:none')&&css.includes('touch-action:none'));
   assert.ok(css.includes('height:min(100dvh,160dvw)')&&css.includes('width:min(100dvw,160dvh)'),'both display orientations obey the 16:10 cap');
   return 'Device invariance: seeded level 3 layouts, moving-pipe poses, collisions and live rotations match across phone and desktop views; mobile selection, scrolling and callouts are blocked.';
+}
+
+export async function checkManualFullscreen() {
+  let enters=0,exits=0,options,finishEnter;
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const c=await createClient({fullscreenRequest:value=>{enters++;options=value;return new Promise(resolve=>{finishEnter=resolve;});},fullscreenExit:()=>{exits++;return Promise.resolve();}});
+  c.controller.prepareRun();c.controller.flap();
+  const game=c.controller.game,before={state:game.state,y:game.bird.y,vy:game.bird.vy,score:game.score};
+  const key=(client,extra={})=>{let prevented=false;client.events.get('keydown')({code:'F11',target:{closest:()=>null},preventDefault(){prevented=true;},...extra});return prevented;};
+  assert.equal(enters,0,'Play/flap never force fullscreen');
+  assert.equal(key(c),true);assert.equal(enters,1);assert.equal(options.navigationUI,'hide','manual fullscreen requests the whole display with navigation hidden');
+  assert.equal(key(c,{repeat:true}),true);assert.equal(key(c),true);assert.equal(enters,1,'pending or held F11 does not repeatedly toggle');
+  assert.deepEqual({state:game.state,y:game.bird.y,vy:game.bird.vy,score:game.score},before,'F11 does not flap or reset the game');
+  finishEnter();await settle();
+  c.setFullscreen(true);assert.equal(c.activeElement(),c.elements.get('game'),'game canvas receives focus in page fullscreen');
+  assert.equal(key(c),true);assert.equal(exits,1,'F11 exits page fullscreen');
+  await settle();c.setFullscreen(false);
+  c.events.get('keydown')({code:'Escape',target:{closest:()=>null},preventDefault(){throw Error('Escape must retain its browser action');}});
+  assert.equal(game.state,'playing');assert.equal(key(c,{ctrlKey:true}),false,'modified browser shortcuts retain their own action');
+  for(const config of [{},{fullscreenEnabled:false,fullscreenRequest:()=>{throw Error('disabled');}}]){
+    const unavailable=await createClient(config);assert.equal(key(unavailable),false,'unsupported fullscreen keeps native F11 available');
+  }
+  for(const synchronous of [false,true]){
+    const blocked=await createClient({fullscreenRequest:()=>{if(synchronous)throw Error('blocked');return Promise.reject(Error('blocked'));}});
+    assert.equal(key(blocked),true);await settle();
+    assert.equal(key(blocked),false,'a rejected request falls back to native F11 on the next press');
+  }
+  return 'Manual F11: full-document fullscreen hides navigation, preserves gameplay/focus, exits cleanly, ignores repeats and falls back when unsupported or denied; Play/tap remain windowed.';
 }
 
 export async function checkFullscreenInputTiming() {

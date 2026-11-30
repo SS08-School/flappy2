@@ -25,6 +25,7 @@ let best = 0, previousBest = 0, finalScore = 0, newBest = false;
 let scene = { phase: reducedMotion ? 'idle' : 'in', elapsed: 0 }, sceneBlack = reducedMotion ? 0 : 1;
 let readyAge = 0, readyExitAge = null, flapElapsed = Infinity;
 let pendingReadyFlap = false;
+let fullscreenPending = false, nativeFullscreenFallback = false;
 let birdTilt = 0, lastWing = 0, impact = null;
 const audio = new GameAudio();
 let glimmer = new MedalGlimmer();
@@ -157,12 +158,27 @@ function recoverInputFocus() {
 function resetFrameTiming() {
   previous = performance.now(); nextFrameAt = previous + RENDER_INTERVAL;
 }
+function toggleFullscreen(event) {
+  const root=document.documentElement,exiting=Boolean(document.fullscreenElement);
+  // Keep the browser's normal F11 behavior when the API is unavailable or a
+  // previous request was rejected. Only an explicit F11 press enters this path.
+  if(nativeFullscreenFallback||(!exiting&&(document.fullscreenEnabled===false||!root.requestFullscreen))||(exiting&&!document.exitFullscreen))return;
+  event.preventDefault();
+  if(event.repeat||fullscreenPending)return;
+  fullscreenPending=true;
+  const failed=()=>{nativeFullscreenFallback=true;};
+  try{
+    const request=exiting?document.exitFullscreen():root.requestFullscreen({navigationUI:'hide'});
+    Promise.resolve(request).catch(failed).finally(()=>{fullscreenPending=false;});
+  }catch{failed();fullscreenPending=false;}
+}
 $('play-button').addEventListener('click', prepareRun);
 document.addEventListener('pointerdown', event => {
   if (event.button !== 0 || (event.target.closest('button')&&screen!=='ready'&&game.state!=='playing')) return;
   event.preventDefault(); flap(event.timeStamp);
 }, { capture: true, passive: false });
 document.addEventListener('keydown', event => {
+  if((event.code==='F11'||event.key==='F11')&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){toggleFullscreen(event);return;}
   if(event.code==='Tab'){event.preventDefault();return;}
   // Escape deliberately has no game action.
   if ((['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(event.code) || [' ', 'ArrowUp', 'w', 'W', 'Enter'].includes(event.key)) && (!event.target.closest('button')||screen==='ready'||game.state==='playing')) {
@@ -183,6 +199,7 @@ window.addEventListener('focus', () => {
   if(!pageFocused){pageFocused=true;previous=performance.now();nextFrameAt=previous;}
 });
 document.addEventListener('fullscreenchange', () => {
+  if(document.fullscreenElement)canvas.focus({preventScroll:true});
   resize();
   // The fullscreen event may arrive after ResizeObserver, or without a size
   // change at all. Also handle a focus event swallowed by the browser switch.
