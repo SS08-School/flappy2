@@ -17,6 +17,11 @@ New UI spacing, button widths and text centering must follow the pixel grid.
 - Create username/password/confirm-password UI from the mockup. Password display
   uses asterisks. Username: 5–20 characters, at least five alphabetic letters,
   digits allowed, at most one underscore; no spaces, ?, *, ., : or !.
+- Username identity is case-insensitive: capitalization variants log into the same
+  account and cannot register separately. Passwords and confirmation remain
+  case-sensitive. Preserve the registered username's spelling for display.
+- Crop the complete 14-pixel-tall custom buttons, including their two dark bottom
+  rows. Dynamic-width Account buttons retain the white border above those rows.
 - Accounts exist only in page memory. No database, server sessions, cookies,
   localStorage or sessionStorage for this demo. Refresh clears account state.
 - Register logs in immediately, centers “Success!” for one second, then closes.

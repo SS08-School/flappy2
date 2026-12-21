@@ -1,9 +1,9 @@
 // All coordinates are true 1x1 pixels in the user's modified sheet.
 // UI canvases display these at 2 world pixels per source pixel, uniformly.
 export const UI_SPRITES = {
-  panel: [663, 11, 136, 126], back: [762, 215, 34, 13],
-  account: [756, 247, 47, 13], login: [762, 263, 35, 13],
-  register: [755, 279, 49, 13], logout: [343, 398, 43, 14],
+  panel: [663, 11, 136, 126], back: [762, 215, 34, 14],
+  account: [756, 247, 47, 14], login: [762, 263, 35, 14],
+  register: [755, 279, 49, 14], logout: [343, 398, 43, 14],
   platinum: [801, 68, 11, 11], gold: [801, 80, 11, 11],
   silver: [801, 92, 11, 11], bronze: [801, 104, 11, 11],
   scroll: [802, 24, 4, 39], field: [662, 356, 57, 8],
@@ -103,9 +103,10 @@ export function paintButton(canvas, name, label, maxWidth=Infinity) {
   ctx.drawImage(sheet,sx+2,sy+2,1,1,0,0,width,height);
   for(const [ox,ow,dx,dw] of [[0,2,0,2],[2,sw-4,2,width-4],[sw-2,2,width-2,2]]) {
     ctx.drawImage(sheet,sx+ox,sy,ow,2,dx,0,dw,2);
-    ctx.drawImage(sheet,sx+ox,sy+sh-2,ow,2,dx,height-2,dw,2);
+    // Keep the white bottom border and both distinct dark rows intact.
+    ctx.drawImage(sheet,sx+ox,sy+sh-3,ow,3,dx,height-3,dw,3);
   }
-  ctx.drawImage(sheet,sx,sy+2,2,1,0,2,2,height-4);ctx.drawImage(sheet,sx+sw-2,sy+2,2,1,width-2,2,2,height-4);
+  ctx.drawImage(sheet,sx,sy+2,2,1,0,2,2,height-5);ctx.drawImage(sheet,sx+sw-2,sy+2,2,1,width-2,2,2,height-5);
   lines.forEach((line,i)=>drawText(ctx,line,width/2,4+i*7,{align:'center'}));
 }
 export function drawRank(ctx, rank, right, y) {

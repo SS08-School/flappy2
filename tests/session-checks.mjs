@@ -11,10 +11,11 @@ export async function checkSessionDemo(){
   for(const name of ['abcd','abcd1','a_b_cde','hello!','hello.world','hello world','abcde?','abcde*','abcde:','abcdefghijklmnopqrstu'])assert.notEqual(usernameError(name),'',name);
   let now=Date.UTC(2026,11,21,4,59,59);
   const demo=new SessionDemo({now:()=>now,demoCount:0});
-  assert.equal(await demo.register('Hello_11','test pass','wrong'),'PASSWORDS DO NOT MATCH');
-  assert.equal(await demo.register('Hello_11','test pass','test pass'),'');
+  assert.equal(await demo.register('Hello_11','Test Pass','test pass'),'PASSWORDS DO NOT MATCH','confirmation is case-sensitive');
+  assert.equal(await demo.register('Hello_11','Test Pass','Test Pass'),'');
   assert.equal(demo.current.username,'Hello_11');assert.equal(demo.current.flights,0);
-  assert.equal(demo.current.password,undefined);assert.notEqual(demo.current.passwordHash,'test pass');
+  assert.equal(demo.current.password,undefined);assert.notEqual(demo.current.passwordHash,'Test Pass');
+  const registered=demo.current;
   assert.equal(demo.ranked().length,0,'registration alone cannot claim a rank');
   demo.startFlight();demo.finishFlight(12001);assert.equal(demo.current.flights,1);assert.equal(demo.current.highScore,12001);
   assert.equal(visibleScore(demo.ranked()[0].score),9999);assert.equal(visibleStat(12345678),9999999);
@@ -23,8 +24,19 @@ export async function checkSessionDemo(){
   assert.equal(countdown(demo.endsAt,now),'7:00:00:00');
   demo.logout();assert.equal(demo.current,null);
   assert.equal(await demo.login('hello_11','bad'),'INCORRECT USER OR PASSWORD');
-  assert.equal(await demo.login('hello_11','test pass'),'');
-  assert.equal(await demo.register('HELLO_11','anything','anything'),'USERNAME TAKEN!');
+  for(const password of ['test pass','TEST PASS','Test pass','test Pass']){
+    assert.equal(await demo.login('hElLo_11',password),'INCORRECT USER OR PASSWORD','password case must match exactly');
+    assert.equal(demo.current,null,'wrong password case cannot log in');
+  }
+  for(const username of ['hello_11','HELLO_11','hElLo_11']){
+    assert.equal(await demo.login(username,'Test Pass'),'');
+    assert.equal(demo.current,registered,'username variants share one account and its statistics');
+    demo.startFlight();demo.finishFlight(7);
+    assert.equal(await demo.register(username,'anything','anything'),'USERNAME TAKEN!');
+    assert.equal(demo.accounts.size,1,'case variants cannot create separate accounts');
+    assert.equal(demo.ranked().length,1,'case variants cannot create separate leaderboard entries');
+  }
+  assert.equal(registered.flights,4,'all username variants update the same flight count');
   const fresh=new SessionDemo({demoCount:0});assert.equal(fresh.current,null);assert.equal(fresh.accounts.size,0);assert.equal(fresh.entries.size,0,'refresh creates an entirely empty account session');
   for(let i=0;i<20;i++){
     const board=new SessionDemo();assert.ok(board.entries.size>=20&&board.entries.size<=30);assert.equal(board.ranked().length,board.entries.size);assert.ok(board.eligible);

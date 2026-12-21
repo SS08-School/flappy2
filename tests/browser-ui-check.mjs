@@ -11,6 +11,10 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label){for(let i=0;i<150;i++){if(fn())return;await wait(50);}throw new Error(label);}
 function check(value,label){if(!value)throw new Error(label);results.push(label);}
 function fill(id,value){$(id).value=value;$(id).dispatchEvent(new Event('input',{bubbles:true}));}
+function checkButtonBorder(id){
+  const art=$(id),pixels=art.getContext('2d').getImageData(2,art.height-3,1,3).data;
+  check([...pixels].join(',')==='253,254,253,255,85,48,0,255,83,48,0,255',id+' preserves the white border and both dark bottom rows');
+}
 function report(error){
   const node=document.createElement('pre');node.id='qa-result';node.style.display='none';
   node.textContent=JSON.stringify({passed:results,error:error?.stack,viewport:[innerWidth,innerHeight],hidden:document.hidden,focus:document.hasFocus(),raf:requestAnimationFrame.toString(),button:[$('account-button').hidden,$('account-button').disabled],opacity:$('game-ui').style.opacity});document.body.append(node);
@@ -18,6 +22,7 @@ function report(error){
 try{
   await until(()=>!$('account-button').hidden&&!$('account-button').disabled,'UI did not load');
   check(!$('rate-button'),'Rate removed');
+  for(const id of ['ready-back-art','panel-back-art','account-button-art','login-button-art','register-button-art','logout-button-art'])checkButtonBorder(id);
   const params=new URLSearchParams(location.search),stage=params.get('stage');
   $('account-button').click();
   await until(()=>!$('pixel-window').hidden,'account opens');
@@ -25,7 +30,7 @@ try{
   const fields=$('pixel-window-art').getContext('2d').getImageData(0,0,$('pixel-window-art').width,$('pixel-window-art').height);
   check(fields.data.some(byte=>byte!==0),'supplied account panel rendered');
   if(stage==='account'){report();}else{
-    fill('account-user','Bird Tester');fill('account-pass','demo123');fill('account-confirm','demo123');
+    fill('account-user','Bird Tester');fill('account-pass','Demo123');fill('account-confirm','Demo123');
     const typed=new KeyboardEvent('keydown',{code:'KeyW',key:'w',bubbles:true,cancelable:true});$('account-user').dispatchEvent(typed);
     check(!typed.defaultPrevented,'form typing is not consumed as flap input');
     $('account-form').requestSubmit();await wait(250);
@@ -39,6 +44,7 @@ try{
     check(!$('pixel-window').hidden,'success stays visible before closing');
     await until(()=>$('pixel-window').hidden,'success did not close');
     check($('account-button').getAttribute('aria-label').includes(longName?'WWWW':'BirdTester'),'username replaces account button');
+    checkButtonBorder('account-button-art');
     check($('account-pass').value==='','password cleared from hidden field');
     const frame=$('game-frame').getBoundingClientRect(),button=$('account-button').getBoundingClientRect();
     check(button.right<=frame.right+1,'username button stays inside frame');
@@ -81,12 +87,13 @@ try{
         check(sounds.slice(beforeLogout).join(',')==='die','logout plays die without swoosh');
         check($('account-button').getAttribute('aria-label')==='Account','logout restores Account');
         const beforeLogin=sounds.length;
-        $('account-button').click();fill('account-user','BirdTester');fill('account-pass','wrong');$('login-button').click();await wait(250);
+        $('account-button').click();fill('account-user','bIrDtEsTeR');fill('account-pass','demo123');$('login-button').click();await wait(250);
+        check(!$('pixel-window').hidden&&!$('login-button').disabled&&$('account-button').getAttribute('aria-label')==='Account','wrong password capitalization is rejected');
         check(sounds.length===beforeLogin,'invalid login is silent');
-        fill('account-pass','demo123');$('login-button').click();
+        fill('account-pass','Demo123');$('login-button').click();
         await until(()=>$('pixel-window').hidden,'login success did not close');
         check(sounds.slice(beforeLogin).join(',')==='point','successful login plays point exactly once');
-        check($('account-button').getAttribute('aria-label').includes('BirdTester'),'temporary login works');
+        check($('account-button').getAttribute('aria-label').includes('BirdTester'),'mixed-case username logs into the original account');
         report();
       }
     }

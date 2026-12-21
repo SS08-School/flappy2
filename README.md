@@ -48,7 +48,9 @@ in page memory. Future real authentication must use bcrypt, parameterized SQL,
 
 Account at the top of the menu opens registration/login. Usernames are 5–20
 characters, contain at least five ASCII letters, allow digits and at most one
-underscore, and reject spaces and all other punctuation. Passwords display as
+underscore, and reject spaces and all other punctuation. Usernames are
+case-insensitive for registration and login; passwords and confirmation are
+case-sensitive. Passwords display as
 asterisks. Registration logs in, shows Success for one second and closes the
 panel. The username button opens statistics; Logout immediately returns home.
 Passwords are never sent to the server or stored in browser storage. A temporary
@@ -72,6 +74,9 @@ button which disappears on the first flap. Successful registration/login plays
 point, and logout plays die. Other account-panel actions remain silent; leaderboard
 and return-to-menu transitions use the existing swoosh/fade. Every visible new
 glyph, panel and button comes from the supplied modified atlas and its mockups.
+Custom buttons retain the full white border and both dark bottom rows, including
+the dynamic-width username button. The supplied OK sprite is unused; Menu was
+used in an earlier build and removed when matching the v1.3 icon-button layout.
 
 ## Controls
 
