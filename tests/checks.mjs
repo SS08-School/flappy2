@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { Game, METRICS, PHYSICS, viewportLayout } from '../public/engine.mjs';
-import { createApp } from '../server.mjs';
+import { createApp } from '../server.js';
 import { ASSET_FILES, SPRITES } from '../public/assets.mjs';
 import { SOUND_FILES } from '../public/audio.mjs';
 export function checkClassicVariety(){
@@ -138,7 +138,7 @@ export async function checkServer() {
       assert.deepEqual(Buffer.from(await sound.arrayBuffer()), await readFile(new URL('../public/assets/audio/' + file, import.meta.url)));
     }
     for (const file of ['audio.mjs','medal-presentation.mjs','difficulty.mjs','level3-chunks.mjs','pipe-safety.mjs']) assert.equal((await fetch(base + '/' + file)).status, 200);
-    for (const path of ['/server.mjs','/data/flabby.sqlite','/api/me','/api/leaderboard','/assets/flappy/sfx_wing.wav','/assets/flappy/%2e%2e%2fserver.mjs']) assert.equal((await fetch(base + path)).status, 404, `${path} is unavailable`);
+    for (const path of ['/server.js','/server.mjs','/AGENTS.md','/.env','/.env.local','/vercel.json','/data/flabby.sqlite','/api/me','/api/leaderboard','/assets/flappy/sfx_wing.wav','/assets/flappy/%2e%2e%2fserver.mjs']) assert.equal((await fetch(base + path)).status, 404, `${path} is unavailable`);
     assert.equal((await fetch(base + '/api/register', { method: 'POST' })).status, 405);
     return 'Server: static game, official atlas, removed APIs, private-file protection, and no session cookies passed.';
   } finally { await app.close(); }

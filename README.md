@@ -12,6 +12,37 @@ npm start
 
 Open **http://localhost:3000**. `npm run dev` restarts the server on source changes. There are no package dependencies.
 
+The assignment entry point is root `server.js`; `server.mjs` retains compatibility
+for earlier imports. Project rules and the proposal are in [AGENTS.md](AGENTS.md).
+
+## Assignment deployment and verification
+
+One group member must import `SS08-School/flappy2` into their Vercel account,
+create the project from `main`, and add the remaining repository collaborators.
+The checked-in `vercel.json` uses `public` as the static output and routes other
+requests through `api/index.js`, which re-exports the root server handler. The
+function bundle explicitly includes `public/**` for the server's file reads.
+Use the repository settings; no build command or application secrets are needed
+for this existing static game. Do not set a custom Output Directory in Vercel
+that contradicts the repository configuration.
+
+The configuration follows Vercel's [Node.js handler documentation](https://vercel.com/docs/functions/runtimes/node-js)
+and [function configuration](https://vercel.com/docs/project-configuration/vercel-json).
+It is prepared locally, not proof of a successful Vercel deployment.
+
+Following the assignment, the group must manually verify the deployed page before
+new application features begin. Confirm that the game opens, sprites and sounds
+load, Play/flaps work, the obstacle worker loads, rotation/resizing works, and
+DevTools shows no failed requests or console errors. Confirm an unknown URL gives
+404. Record the deployment URL, commit, tester and result in
+[the development report](docs/assignment-report.md). Supply browser console errors
+and Vercel logs here if anything fails; Codex will not visit the deployed URL.
+
+The new temporary account and leaderboard request remains recorded in
+[the UI requirements](docs/account-ui-spec.md). Its browser-only test accounts
+are distinct from future real authentication, which must use bcrypt, parameterized
+SQL, `process.env.DATABASE_URL` and database-backed sessions.
+
 ## Controls
 
 Select Play, then click or tap anywhere, including the black bars, or press Space/Up/W to flap. **Escape does nothing and never resets the run.** Rate and leaderboard buttons are visual placeholders, as requested. Sound unlocks on interaction; the idle bird animation is silent.
