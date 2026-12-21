@@ -12,4 +12,14 @@ canvas{image-rendering:pixelated}
 .sprite-button:active:not(:disabled){transform:translateY(2px)}
 .sprite-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #play-controls{position:absolute;left:50%;top:var(--buttons-y);transform:translateX(-50%);display:flex;gap:var(--buttons-gap,16px)}
-#rate-button{position:absolute;left:var(--rate-x);top:var(--rate-y)}
+#account-button{position:absolute;left:8px;top:8px}
+#ready-back{position:absolute;left:8px;top:var(--ready-back-y)}
+#pixel-window{position:absolute;pointer-events:auto;touch-action:none}
+#pixel-window-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pixel-window button,#account-form{position:absolute}
+#account-form{inset:0;margin:0}
+.pixel-input{position:absolute;display:block;opacity:0;border:0;border-radius:0;padding:0;margin:0;font-size:16px;line-height:1;background:transparent;color:transparent;caret-color:transparent;outline:0;cursor:default;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#leaderboard-scroll{position:absolute;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;outline:0;-webkit-overflow-scrolling:touch}
+#leaderboard-scroll::-webkit-scrollbar{display:none}
+#leaderboard-rows{display:block;width:100%;pointer-events:none}
+#leaderboard-track{position:absolute;touch-action:none}

@@ -30,22 +30,51 @@ The configuration follows Vercel's [Node.js handler documentation](https://verce
 and [function configuration](https://vercel.com/docs/project-configuration/vercel-json).
 It is prepared locally, not proof of a successful Vercel deployment.
 
-Following the assignment, the group must manually verify the deployed page before
-new application features begin. Confirm that the game opens, sprites and sounds
+The group must manually verify the deployed page for the assignment. The user
+clarified that this is not a gate blocking local feature development. Confirm
+that the game opens, sprites and sounds
 load, Play/flaps work, the obstacle worker loads, rotation/resizing works, and
 DevTools shows no failed requests or console errors. Confirm an unknown URL gives
 404. Record the deployment URL, commit, tester and result in
 [the development report](docs/assignment-report.md). Supply browser console errors
-and Vercel logs here if anything fails; Codex will not visit the deployed URL.
+and Vercel logs here if anything fails.
 
-The new temporary account and leaderboard request remains recorded in
-[the UI requirements](docs/account-ui-spec.md). Its browser-only test accounts
-are distinct from future real authentication, which must use bcrypt, parameterized
-SQL, `process.env.DATABASE_URL` and database-backed sessions.
+The temporary account and leaderboard behavior is recorded in
+[the UI requirements](docs/account-ui-spec.md). The demo is implemented entirely
+in page memory. Future real authentication must use bcrypt, parameterized SQL,
+`process.env.DATABASE_URL` and database-backed sessions.
+
+## Temporary account and weekly leaderboard demo
+
+Account at the top of the menu opens registration/login. Usernames are 5–20
+characters, contain at least five ASCII letters, allow digits and at most one
+underscore, and reject spaces and all other punctuation. Passwords display as
+asterisks. Registration logs in, shows Success for one second and closes the
+panel. The username button opens statistics; Logout immediately returns home.
+Passwords are never sent to the server or stored in browser storage. A temporary
+SHA-256 verifier exists only in page memory for this demo, not real authentication.
+
+The weekly board starts with 20–30 randomized fake players on every refresh.
+Logged-in completed runs update the board and appear in the mockup's yellow.
+There are always fifty rank slots, medals for ranks 1–4, alphabetical username
+tiebreaks and a four-digit score display capped at 9999. Profile statistics cap
+visually at seven digits. The board scrolls by touch, wheel or its supplied thumb
+and always reopens at the top. Weekly awards require ten distinct players with a
+completed run. Reset is **Monday 05:00 UTC**, matching the weekly tournament reset
+documented by [Supercell](https://support.supercell.com/clash-of-clans/en/articles/legend-league-matchmaking-3.html).
+Top 10/5/1 counters update at an eligible reset while the page remains open.
+
+Refreshing deletes all fake accounts, login, account stats and generated demo
+entries, then generates a new demo board. This intentionally provides no real
+shared accounts, cross-device leaderboard or permanent weekly rewards yet. The
+existing anonymous local BEST remains separate. Ready has a bottom-left Back
+button which disappears on the first flap. Account panels are silent; leaderboard
+and return-to-menu transitions use the existing swoosh/fade. Every visible new
+glyph, panel and button comes from the supplied modified atlas and its mockups.
 
 ## Controls
 
-Select Play, then click or tap anywhere, including the black bars, or press Space/Up/W to flap. **Escape does nothing and never resets the run.** Rate and leaderboard buttons are visual placeholders, as requested. Sound unlocks on interaction; the idle bird animation is silent.
+Select Play, then click or tap anywhere, including the black bars, or press Space/Up/W to flap. **Escape does nothing and never resets the run.** Account and leaderboard are part of the game UI; Rate is removed. Sound unlocks on interaction; the idle bird animation is silent.
 
 Play, clicks and taps never request browser fullscreen. The game fits the current browser window. Plain F11 explicitly toggles full-document fullscreen with `navigationUI: "hide"`, requesting the full display rather than relying solely on browser-window fullscreen. The canvas receives focus on entry. Unsupported/blocked requests retain native F11 behavior (after a rejected request, press F11 again). Escape keeps its normal browser fullscreen-exit behavior and never resets the run. The Home Screen manifest uses fullscreen without locking orientation; iOS standalone metadata is included. App icons are nearest-neighbor crops of the uploaded bird sprite over its original sky color. Selection, scrolling, drag, callouts and Tab navigation remain disabled.
 
@@ -72,7 +101,7 @@ Continue development on `main`. The `Flappy-Bird-Original-Mobile-Version-11-23-2
 | Result card | Native x=25, y=130 including its shadow |
 | Buttons | Native x=20 and 152, y=276 |
 
-The skyline is stationary; ground and pipes move at the same speed. Day and night backgrounds use matching interior sections of the uploaded atlas with a 22-pixel overlap, so clouds, buildings and bushes join seamlessly without altering the artwork. The menu is permanently daytime, with an independent day/night choice for every run, including the first. The title includes the original Rate, Play, leaderboard and copyright graphics. All visible words and digits come from the sheet.
+The skyline is stationary; ground and pipes move at the same speed. Day and night backgrounds use matching interior sections of the uploaded atlas with a 22-pixel overlap, so clouds, buildings and bushes join seamlessly without altering the artwork. The menu is permanently daytime, with an independent day/night choice for every run, including the first. The title uses original Play, leaderboard and copyright graphics plus the supplied custom Account button. All visible words and digits come from the supplied sheets.
 
 The ground scroll wraps at the atlas's 24-pixel pattern repeat, overlapping matching repeats in wider views to prevent seams. Touching the top edge ends control and triggers the hit/death fall, just like a pipe collision.
 
@@ -122,13 +151,26 @@ Each actual flap plays wing, each passed pipe plays point, and a collision plays
 
 The medal glimmer follows the supplied `17-57-55` capture: small, medium, large, medium, small official sparkle frames at 10 Hz. Each half-second pulse stays at one random position, then jumps to a new position around the medal. It starts with the awarded medal and is omitted for reduced motion.
 
-BEST persists silently in browser local storage. There are no accounts, custom dialogs, powerups, unlocks, extra lives, downloaded graphics or fonts. Existing ignored database files remain untouched.
+Anonymous BEST persists silently in browser local storage. Temporary account and
+leaderboard dialogs use the supplied custom sprites. There are no real accounts,
+powerups, unlocks, extra lives, downloaded graphics or fonts. Existing ignored
+database files remain untouched.
 
 ## Verify
 
 ```sh
 npm test
 ```
+
+The account model has dedicated checks for username rules, refresh isolation,
+completed-run eligibility, ties, caps and weekly awards. For the isolated browser
+interaction check, run `node tests/browser-server.mjs` and open
+`http://localhost:3001/__qa?stage=complete` in a disposable browser profile.
+`tests/browser-ui-check.mjs` drives this page with fake credentials and reports
+its result in the hidden `#qa-result` element. The harness uses timer frames for
+headless virtual time, is separate from gameplay timing checks, and is not served
+by the production app. `stage=account`, `stage=leaderboard` and `stage=longname`
+leave the corresponding view open for inspection.
 
 A live production-queue regression runs eight seeded 75-second sessions with rotation, checks every prefetch for offscreen births and zero movement of existing pipes, and verifies that stationary chunks retain only ordinary scrolling. This catches the stale-boundary teleport/extra-motion regression that isolated chunk fixtures missed.
 

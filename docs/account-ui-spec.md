@@ -1,7 +1,7 @@
-# Pending account and leaderboard UI
+# Account and leaderboard UI
 
-Implementation follows the assignment's deployed-stage verification. These notes
-preserve the user's feature request while deployment setup is being completed.
+The user clarified that local implementation should continue without a deployment
+gate. These notes preserve the complete authorized feature request.
 
 ## Supplied artwork
 
@@ -37,7 +37,9 @@ New UI spacing, button widths and text centering must follow the pixel grid.
   Only logged-in users may submit actual runs to this demo board.
 - Weekly results require ten distinct players with at least one completed run.
   Include days/hours/minutes/seconds countdown. Pick and document one consistent
-  reset schedule before implementation; do not assume a universal game schedule.
+  reset schedule: Monday 05:00 UTC, following the weekly tournament schedule in
+  Supercell's Clash of Clans support documentation. This is a shared UTC reset,
+  not a timezone-dependent device-local reset.
 - Smooth vertical scrolling, supplied scrollbar art, reset scroll to top every
   time the board opens. Panels may widen moderately for widescreen.
 - Leaderboard opening can use Play's swoosh. Back may use the existing fade and
@@ -49,3 +51,10 @@ Add Back at bottom left before the first flap; return to home. Hide it when
 flight starts. Keep gameplay taps immediate, prevent page selection/scrolling,
 and allow intended account text entry and leaderboard touch scrolling. Keep
 physics and obstacle behavior unchanged across device sizes and orientations.
+
+Implementation: `public/session-demo.mjs` owns page-memory account/stat/weekly
+rules, `public/ui-art.mjs` draws the supplied crops and font, and
+`public/game-ui.mjs` controls panels and native editing/scroll input. Temporary
+login compares a SHA-256 verifier kept only in page memory; it is not production
+authentication or a substitute for bcrypt when real accounts are implemented.
+Long top-button names wrap on exceptionally narrow frames instead of clipping.

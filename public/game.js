@@ -6,6 +6,8 @@ import { GameAudio, DEATH_SOUND_DELAY } from './audio.mjs';
 import { MedalGlimmer } from './medal-presentation.mjs';
 import { pipePose, pipeShaftLength, pipeBounds } from './difficulty.mjs';
 import { createChunkPrefetch } from './chunk-prefetch.mjs';
+import { loadUIAssets } from './ui-art.mjs';
+import { createGameUI } from './game-ui.mjs';
 
 const $ = id => document.getElementById(id);
 // Let supporting browsers present the game canvas without an extra compositor
@@ -29,6 +31,7 @@ let fullscreenPending = false, nativeFullscreenFallback = false;
 let birdTilt = 0, lastWing = 0, impact = null;
 const audio = new GameAudio();
 let glimmer = new MedalGlimmer();
+let gameUI = null;
 
 try {
   const saved = localStorage.getItem('flappy-best');
@@ -54,6 +57,7 @@ const game = new Game({ chunkPrefetch:createChunkPrefetch(), onEvent(type, data)
     if (!impact) { impact = captureImpact(); previousBest = best; }
     screen = 'over'; finalScore = data.score; newBest = finalScore > previousBest;
     best = Math.max(best, finalScore);
+    gameUI?.model.finishFlight(finalScore);
     try { localStorage.setItem('flappy-best', String(best)); } catch {}
     updateControls();
   }
@@ -71,12 +75,12 @@ function resultState() { return resultPresentation(impact?.elapsed ?? 0, finalSc
 function updateControls() {
   const result = resultState();
   const showReplay = screen === 'over' && result.finished;
-  $('play-controls').hidden = !loaded || !(screen === 'home' || showReplay);
-  $('rate-button').hidden = !loaded || screen !== 'home';
+  $('play-controls').hidden = !loaded || gameUI?.modalActive || !(screen === 'home' || showReplay);
   $('play-button').disabled = scene.phase !== 'idle' || (screen === 'over' && result.replayOpacity === 0);
   $('play-controls').style.opacity = String(screen === 'over' ? result.replayOpacity : 1);
   const flash = impact ? impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).flash : 0;
   ui.style.opacity = String((1 - sceneBlack) * (1 - flash));
+  gameUI?.sync({loaded,screen,busy:scene.phase!=='idle'});
 }
 function paintControls() {
   if (!loaded) return;
@@ -96,8 +100,8 @@ function resize() {
   ui.style.clipPath = `inset(0px 0px ${METRICS.groundHeight}px 0px)`;
   ui.style.setProperty('--buttons-y', `${game.ground - 60}px`);
   ui.style.setProperty('--buttons-gap', `${Math.max(8,Math.min(16,game.width-232))}px`);
-  ui.style.setProperty('--rate-x', `${(game.width - METRICS.width) / 2 + 107}px`);
-  ui.style.setProperty('--rate-y', `${(game.height - METRICS.height) / 2 + 207}px`);
+  ui.style.setProperty('--ready-back-y', `${game.ground-36}px`);
+  gameUI?.resize(game.width,game.ground);
   paintControls();
   // Fullscreen/F11 and monitor changes can stall callbacks while the browser
   // replaces the canvas surface. Neither that stall nor the old frame deadline
@@ -105,20 +109,40 @@ function resize() {
   if (!document.hidden) pageFocused = document.hasFocus?.() ?? pageFocused;
   resetFrameTiming();
 }
+gameUI=createGameUI({onChange:updateControls,onHome:returnHome,onLeaderboard:prepareLeaderboard,focusGame:()=>canvas.focus({preventScroll:true})});
 new ResizeObserver(resize).observe($('game-frame'));
 resize();
 
 function showReady() {
+  gameUI.close();
   game.reset(); screen = 'ready';
   runBird = randomBird(); night = Math.random() >= .5;
   readyAge = 0; readyExitAge = null; flapElapsed = Infinity; birdTilt = 0; impact = null;
   glimmer = new MedalGlimmer();
   updateControls(); canvas.focus({ preventScroll: true });
 }
+function showHome() {
+  gameUI.close();game.reset();screen='home';night=false;impact=null;
+  pendingReadyFlap=false;readyExitAge=null;flapElapsed=Infinity;birdTilt=0;
+  updateControls();canvas.focus({preventScroll:true});
+}
+function returnHome({immediate=false,silent=false}={}) {
+  if(!loaded||scene.phase!=='idle')return;
+  if(!silent){audio.unlock();audio.stop();audio.play('swoosh');}
+  if(immediate||reducedMotion){showHome();return;}
+  scene={phase:'out',elapsed:0,destination:'home'};updateControls();
+}
+function prepareLeaderboard() {
+  if(!loaded||scene.phase!=='idle'||!['home','over'].includes(screen)||gameUI.modalActive)return;
+  if(screen==='over'&&!resultState().finished)return;
+  audio.unlock();audio.stop();audio.play('swoosh');
+  if(reducedMotion){showHome();gameUI.openLeaderboard();return;}
+  scene={phase:'out',elapsed:0,destination:'leaderboard'};updateControls();
+}
 function prepareRun() {
   recoverInputFocus();
   advance(performance.now());
-  if (!loaded || scene.phase !== 'idle' || !['home', 'over'].includes(screen)) return;
+  if (!loaded || gameUI.modalActive || scene.phase !== 'idle' || !['home', 'over'].includes(screen)) return;
   if (screen === 'over' && !resultState().finished) return;
   audio.unlock(); audio.stop(); audio.play('swoosh');
   if (reducedMotion) { showReady(); return; }
@@ -136,7 +160,7 @@ function flap(inputTime) {
   advance(at);
   if (scene.phase !== 'idle') {
     // Retain a tap during the ready-screen fade instead of silently losing it.
-    if (screen === 'ready' || scene.phase === 'out') pendingReadyFlap = true;
+    if (screen === 'ready' || (scene.phase === 'out'&&!scene.destination)) pendingReadyFlap = true;
     return;
   }
   applyFlap();
@@ -146,6 +170,7 @@ function applyFlap() {
   if (screen === 'ready') {
     const bob = reducedMotion ? 0 : idleBob(clock);
     game.start(); game.bird.y += bob;
+    gameUI.model.startFlight();
     screen = 'playing'; flapElapsed = 0; readyExitAge = 0; updateControls();
   } else if (game.state === 'playing') { game.flap(); if(game.state === 'playing') flapElapsed = 0; }
 }
@@ -174,12 +199,14 @@ function toggleFullscreen(event) {
 }
 $('play-button').addEventListener('click', prepareRun);
 document.addEventListener('pointerdown', event => {
+  if(gameUI.modalActive||(game.state!=='playing'&&event.target.closest('[data-ui-control]')))return;
   if (event.button !== 0 || (event.target.closest('button')&&screen!=='ready'&&game.state!=='playing')) return;
   event.preventDefault(); flap(event.timeStamp);
 }, { capture: true, passive: false });
 document.addEventListener('keydown', event => {
   if((event.code==='F11'||event.key==='F11')&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){toggleFullscreen(event);return;}
   if(event.code==='Tab'){event.preventDefault();return;}
+  if(gameUI.modalActive||(game.state!=='playing'&&event.target.closest('[data-ui-control]')))return;
   // Escape deliberately has no game action.
   if ((['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(event.code) || [' ', 'ArrowUp', 'w', 'W', 'Enter'].includes(event.key)) && (!event.target.closest('button')||screen==='ready'||game.state==='playing')) {
     event.preventDefault(); if (!event.repeat) flap(event.timeStamp);
@@ -190,7 +217,11 @@ document.addEventListener('visibilitychange', () => {
   previous = performance.now(); nextFrameAt = previous;
 });
 for(const type of ['selectstart','dragstart','contextmenu','dblclick','gesturestart','gesturechange','gestureend','touchmove']){
-  document.addEventListener(type,event=>event.preventDefault(),{passive:false});
+  document.addEventListener(type,event=>{
+    if(type==='touchmove'&&gameUI.modalActive&&event.target?.closest?.('#leaderboard-scroll'))return;
+    if(type==='selectstart'&&event.target?.closest?.('.pixel-input'))return;
+    event.preventDefault();
+  },{passive:false});
 }
 window.addEventListener('blur', () => {
   pageFocused=false;previous=performance.now();nextFrameAt=previous;
@@ -213,7 +244,12 @@ function advanceScene(dt) {
     const duration = scene.phase === 'out' ? TIMING.sceneOut : scene.phase === 'hold' ? TIMING.sceneHold : TIMING.sceneIn;
     const step = Math.min(dt, duration - scene.elapsed); scene.elapsed += step; dt -= step;
     if (scene.elapsed + 1e-9 < duration) break;
-    if (scene.phase === 'out') { showReady(); scene = { phase: 'hold', elapsed: 0 }; }
+    if (scene.phase === 'out') {
+      const destination=scene.destination;
+      if(destination){showHome();if(destination==='leaderboard')gameUI.openLeaderboard();}
+      else showReady();
+      scene = { phase: 'hold', elapsed: 0 };
+    }
     else if (scene.phase === 'hold') scene = { phase: 'in', elapsed: 0 };
     else scene = { phase: 'idle', elapsed: 0 };
   }
@@ -280,6 +316,7 @@ function frame() {
   // Retain the 240 FPS budget without making tiny clock jitter skip a refresh.
   nextFrameAt += (Math.floor((time - nextFrameAt + FRAME_TOLERANCE) / RENDER_INTERVAL) + 1) * RENDER_INTERVAL;
   updateControls();
+  gameUI.tick();
   const factor = view.scale * view.dpr;
   // Keep nearest-neighbor sampling in the same phase while a pipe moves.
   // Rounding native pixels would stutter at high refresh rates; round only
@@ -331,8 +368,10 @@ function frame() {
     const flying = game.state === 'playing';
     const wing = impact ? impact.wing : wingPose(flying ? flapElapsed : clock, flying, game.bird.vy);
     if (screen === 'home') {
-      drawSprite(ctx, 'title', ox + 55, oy + 86);
-      drawBird(ctx, ox + 144, oy + 164 + (reducedMotion ? 0 : idleBob(clock)), wing, 0, menuBird);
+      if(!gameUI.modalActive){
+        drawSprite(ctx, 'title', ox + 55, oy + 86);
+        drawBird(ctx, ox + 144, oy + 164 + (reducedMotion ? 0 : idleBob(clock)), wing, 0, menuBird);
+      }
     } else {
       if (!impact || (!reducedMotion && impact.elapsed < TIMING.headerDelay)) drawNumber(ctx, game.score, width / 2, 18);
       const readyOpacity = reducedMotion ? readyExitAge === null ? 1 : 0 : readyExitAge === null ? Math.min(1, readyAge / TIMING.readyIn) : Math.max(0, 1 - readyExitAge / TIMING.readyOut);
@@ -359,6 +398,6 @@ function frame() {
 }
 requestAnimationFrame(frame);
 function initializeAssets() {
-  Promise.all([loadAssets(), audio.ready]).then(() => { loaded = true; updateControls(); paintControls(); }).catch(error => console.error(error));
+  Promise.all([loadAssets(), loadUIAssets(), audio.ready]).then(() => { loaded = true; gameUI.load(); updateControls(); paintControls(); }).catch(error => console.error(error));
 }
 initializeAssets();

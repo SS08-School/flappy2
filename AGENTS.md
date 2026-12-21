@@ -30,10 +30,13 @@ that test data. Real authentication and database work are not authorized yet.
   `process.env.DATABASE_URL`; parameterize every SQL query; hash passwords with
   bcrypt; store sessions in the database, never server memory. The page-only fake
   account demo must not be presented as real authentication.
-- Build in this order: deployment, server route, application features, advanced
-  features. Verify each stage on the deployed site before starting the next.
-- The group manually tests the deployed site. Codex must not access the Vercel URL;
-  the user supplies browser console errors and Vercel logs for debugging.
+- Assignment milestones are deployment, server route, application features and
+  advanced features. The user clarified on December 21, 2026 that these are
+  submission requirements, not a gate blocking local feature development.
+  Continue authorized implementation and local verification without waiting for
+  a Vercel deployment. Record deployment/manual verification honestly as pending.
+- The group manually tests the deployed site when ready and can supply browser
+  console errors and Vercel logs for debugging. Do not require this before local work.
 - Verify all behavior manually. Automated checks supplement manual verification;
   they do not establish that the deployed site was manually tested.
 - Every group member must be able to explain any part of the code. Keep the code

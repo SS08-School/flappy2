@@ -50,6 +50,10 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const sandbox = {
     document, window:{addEventListener(type,fn){windowEvents.set(type,fn);}}, Math:visualMath, devicePixelRatio:dpr, Game, METRICS, PHYSICS, viewportLayout, pipePose, pipeShaftLength, pipeBounds, createChunkPrefetch, console, performance:{now:()=>now},
     GameAudio: class { constructor() { return audio; } }, DEATH_SOUND_DELAY: .2,
+    // Gameplay fixtures isolate the UI renderer; account behavior has its own
+    // model/controller checks and real-browser verification.
+    loadUIAssets:()=>Promise.resolve(),
+    createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';}}),
     matchMedia:query=>({matches:query.includes('coarse')?coarsePointer:reducedMotion}), ResizeObserver:class { observe() {} },
     requestAnimationFrame:callback=>frames.push(callback),
     localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
@@ -81,7 +85,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
 export async function checkClient({ reducedMotion = true } = {}) {
   const c=await createClient({reducedMotion}), {controller,elements,events,stored,images}=c;
   assert.equal(images.join(','),'/assets/flappy/official-v1.3.png');
-  assert.equal(controller.screen(),'home'); assert.equal(elements.get('rate-button').hidden,false);
+  assert.equal(controller.screen(),'home'); assert.equal(elements.get('account-button').hidden,false);assert.equal(elements.get('rate-button'),undefined);
   if (!reducedMotion) c.tick(.36);
   controller.prepareRun();
   if (!reducedMotion) { c.tick(.2); assert.equal(controller.screen(),'home'); controller.prepareRun(); c.tick(.7); }
@@ -305,7 +309,7 @@ export async function checkResponsiveClient() {
     };
     centered([702,182]);
     assert.ok(Math.abs(game.width/game.height-width/height)<1e-9,'game world follows the fitted frame aspect ratio');
-    assert.ok(Math.abs(parseFloat(c.elements.get('game-ui').style['--rate-x'])+37-game.width/2)<1e-7);
+    assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),game.ground-36,'ready Back stays above the ground at every ratio');
     assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),game.ground-60);
     c.controller.prepareRun(); c.tick(.02); centered([584,116]);
     c.controller.flap(); game.score=33; game.hit(); game.end(); c.tick(.02); centered([0,516]);

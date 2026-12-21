@@ -18,11 +18,26 @@
   <main id="game-frame" aria-label="Flappy Bird">
     <canvas id="game" tabindex="-1" aria-label="Press Space, W, Up, or tap anywhere, including the black bars, to flap."></canvas>
     <div id="game-ui">
-      <button id="rate-button" class="sprite-button" aria-label="Rate (display only)" disabled hidden><canvas data-sprite="rate" width="74" height="48" aria-hidden="true"></canvas></button>
+      <button id="account-button" class="sprite-button" data-ui-control="account" tabindex="-1" aria-label="Account" hidden><canvas id="account-button-art" aria-hidden="true"></canvas></button>
       <div id="play-controls" hidden>
         <button id="play-button" class="sprite-button" tabindex="-1" aria-label="Play"><canvas data-sprite="play" width="116" height="70" aria-hidden="true"></canvas></button>
-        <button class="sprite-button" aria-label="Leaderboard (display only)" disabled><canvas data-sprite="leaderboard" width="116" height="70" aria-hidden="true"></canvas></button>
+        <button id="leaderboard-button" class="sprite-button" data-ui-control="leaderboard" tabindex="-1" aria-label="Weekly leaderboard"><canvas data-sprite="leaderboard" width="116" height="70" aria-hidden="true"></canvas></button>
       </div>
+      <button id="ready-back" class="sprite-button" data-ui-control="back" tabindex="-1" aria-label="Back to main menu" hidden><canvas id="ready-back-art" aria-hidden="true"></canvas></button>
+      <section id="pixel-window" data-game-panel="true" role="dialog" aria-modal="true" aria-label="Account" hidden>
+        <canvas id="pixel-window-art" aria-hidden="true"></canvas>
+        <form id="account-form" autocomplete="off" novalidate hidden>
+          <input id="account-user" class="pixel-input" aria-label="Username" type="text" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+          <input id="account-pass" class="pixel-input" aria-label="Password" type="password" maxlength="64" autocomplete="off">
+          <input id="account-confirm" class="pixel-input" aria-label="Confirm password" type="password" maxlength="64" autocomplete="off">
+          <button id="login-button" class="sprite-button" tabindex="-1" type="button" aria-label="Log in"><canvas id="login-button-art" aria-hidden="true"></canvas></button>
+          <button id="register-button" class="sprite-button" tabindex="-1" type="submit" aria-label="Register"><canvas id="register-button-art" aria-hidden="true"></canvas></button>
+        </form>
+        <button id="logout-button" class="sprite-button" tabindex="-1" aria-label="Log out" hidden><canvas id="logout-button-art" aria-hidden="true"></canvas></button>
+        <div id="leaderboard-scroll" tabindex="-1" role="region" aria-label="Weekly leaderboard ranks 1 to 50" hidden><canvas id="leaderboard-rows" aria-hidden="true"></canvas></div>
+        <div id="leaderboard-track" aria-hidden="true" hidden></div>
+        <button id="panel-back" class="sprite-button" tabindex="-1" aria-label="Back"><canvas id="panel-back-art" aria-hidden="true"></canvas></button>
+      </section>
     </div>
   </main>
 </body>

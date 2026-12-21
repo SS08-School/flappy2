@@ -15,7 +15,7 @@ Vercel project and deployed URL: group member to record.
 | --- | --- | --- |
 | Deployment preparation | Root server.js and Vercel adapter prepared | Pending user confirmation |
 | Existing static server routes | Automated route checks available | Pending |
-| Account/leaderboard demo | Requirements recorded; implementation pending | Pending |
+| Account/leaderboard demo | Implemented; model and isolated Chrome UI checks pass | Pending |
 | Advanced features | No new work in this task | Pending |
 
 Local setup checks on December 21, 2026: the shared request handler returned the
@@ -24,9 +24,21 @@ and environment-file URLs returned 404; POST to the absent registration API
 returned 405. Existing static-server and atlas checks passed. No deployed or
 manual gameplay checks have been claimed for this setup change.
 
-Do not check off deployed stages based only on local automated tests. The user
-provides browser console messages and Vercel logs; Codex does not visit the
-deployed Vercel site under this assignment's rules.
+The user clarified on December 21 that assignment milestones do not block local
+feature implementation. Deployed verification remains a submission milestone;
+do not mark it complete based only on local tests.
+
+The account demo was checked in isolated Chrome instances at narrow and wide
+resolutions: invalid usernames (including spaces), registration, the timed success
+state, dynamic username buttons, a maximum-length name, profile opening, logout,
+temporary login, Ready Back, a completed run, yellow leaderboard entry, fifty
+slots, scrolling and scroll reset on reopening. UI layouts were also visually
+inspected. The headless harness uses a deterministic animation clock; separate
+gameplay regressions check actual input timing. No real phone or deployed test
+is claimed. The user's visible browser was left alone while they wrote an email.
+The existing gameplay and new session regression functions passed 45 checks,
+including fullscreen timing, immediate flaps, physics, pipe generation, scoring,
+asset integrity and responsive behavior.
 
 ## Three prompts that worked
 
@@ -36,17 +48,18 @@ deployed Vercel site under this assignment's rules.
 2. “stage 2 is identical to 1 ... but they move randomly up and down, but
    predictably” followed by equal speed and common height-range refinements.
    Result: four stage 2 pairs use independent phases with shared movement rails.
-3. “stop making it so the game forces a fullscreen (f11) when you click on the
-   screen, the game should still be able to run without fullscreen.”
-   Result: existing clicks and taps play without requesting fullscreen; F11 is
-   an explicit separate action. Deployed/manual confirmation remains to record.
+3. The detailed modified-sprite-sheet prompt specifying temporary accounts,
+   masked passwords, a weekly top 50 and fake data reset on refresh.
+   Result: the supplied mockups now drive the in-game account/profile/leaderboard
+   UI. Session rules and browser interactions passed the local checks above.
 
 ## One Codex error
 
-When varying independent moving-pipe speeds, Codex also desynchronized pipe
-groups that were meant to move together. The user identified this in the groups
-of three and the roof formation. Subsequent changes restored intentional group
-movement; tests distinguish grouped motion from independent moving gates.
+The first account-field crop included the mockup's example username, so empty
+password and confirmation fields incorrectly showed HELLO_11. Local Chrome
+inspection caught it. Codex changed the field rendering to repeat only the
+supplied blank brown end pixel, then draw actual input or asterisks separately.
+The source artwork remains unchanged.
 
 ## Code explanation guide
 
@@ -55,6 +68,11 @@ movement; tests distinguish grouped motion from independent moving gates.
 - `api/index.js`: re-exports that handler for Vercel; contains no game logic.
 - `public/index.html` / `style.css`: game frame, sprite buttons and layout.
 - `public/game.js`: input, drawing, screen transitions, sound and frame timing.
+- `public/session-demo.mjs`: temporary accounts, completed-run statistics, seeded
+  demo entries, ranking, weekly eligibility and reset. Nothing is persisted.
+- `public/ui-art.mjs`: supplied glyphs/crops and pixel-based UI drawing.
+- `public/game-ui.mjs`: account/profile panels, editing, board scrolling and UI
+  callbacks. Game input ignores these controls while they are open.
 - `public/engine.mjs`: simulation, collision, score and difficulty progression.
 - `public/level3-chunks.mjs` and related modules: authored obstacles, joins and
   background preparation. Sprite coordinates remain in `public/assets.mjs`.

@@ -23,7 +23,7 @@ test('original game rules and widescreen geometry', checkEngine);
 test('continuous random classic heights without alternating repeats', checkClassicVariety);
 test('foreground diagonal overlays leave pipe tips uncovered', checkOverlayTips);
 test('static game server', checkServer);
-test('uploaded official sprite sheet only', checkAssets);
+test('supplied game and custom UI sprite sheets only', checkAssets);
 test('original game client flow', () => checkClient());
 test('animated client flow and cancellation', () => checkClient({ reducedMotion: false }));
 test('screen transitions and reference-video bird presentation', checkPresentation);
