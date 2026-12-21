@@ -50,6 +50,15 @@ fullscreen timing, audio, temporary-account, asset and server checks also passed
 These checks do not measure latency on the user's physical monitor or replace
 the pending deployed manual test.
 
+Sprite sharpness: a screenshot comparison found 78 displayed colors inside a
+three-color Back label because the parent UI transform filtered its canvases.
+Layout scaling plus crisp canvas sampling restored the original three colors
+in the same area. Isolated Chrome account/navigation checks passed at desktop,
+portrait, landscape and device scales 1, 1.25, 2 and 3. Responsive, pipe sampling,
+refresh-rate, immediate-input and fullscreen timing regressions passed as well.
+Artwork and simulation were unchanged; rotated sprites retain normal thin raster
+edges. Real-device and deployed manual verification remain pending.
+
 ## Three prompts that worked
 
 1. “make the site work where the game covers the whole screen, no scrolling,

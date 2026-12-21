@@ -77,6 +77,11 @@ glyph, panel and button comes from the supplied modified atlas and its mockups.
 Custom buttons retain the full white border and both dark bottom rows, including
 the dynamic-width username button. The supplied OK sprite is unused; Menu was
 used in an earlier build and removed when matching the v1.3 icon-button layout.
+UI layout scales before painting, avoiding the blurred intermediate layer created
+by scaling a parent transform. Canvases use crisp nearest-neighbor display
+sampling at fractional sizes, with a pixelated fallback for older browsers.
+Rotated sprites can still have a thin rasterized edge; the supplied artwork,
+world dimensions, physics and input timing remain unchanged.
 
 ## Controls
 

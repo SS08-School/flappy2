@@ -5,8 +5,11 @@ body{touch-action:none}
 /* Fit the display naturally; center with side bars only beyond 16:10. */
 #game-frame{position:fixed;inset:0;margin:auto;width:min(100dvw,160dvh);height:min(100dvh,160dvw);overflow:hidden;background:#4ec0ca}
 #game{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
-canvas{image-rendering:pixelated}
-#game-ui{position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none}
+/* Keep nearest-neighbor edges at fractional display scales, too. */
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+#game-ui{position:absolute;top:0;left:0;zoom:var(--ui-scale,1);transform-origin:0 0;pointer-events:none}
+/* Older browsers retain the fitted UI even without layout zoom support. */
+@supports not (zoom:1){#game-ui{transform:scale(var(--ui-scale,1))}}
 .sprite-button{display:block;pointer-events:auto;border:0;background:none;padding:0;width:max-content;line-height:0;cursor:default;-webkit-tap-highlight-color:transparent}
 .sprite-button canvas{display:block;pointer-events:none}
 .sprite-button:active:not(:disabled){transform:translateY(2px)}

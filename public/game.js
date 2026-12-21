@@ -100,7 +100,10 @@ function resize() {
   view = { ...next, dpr: Math.min(devicePixelRatio || 1, 3), frameWidth: rect.width, frameHeight: rect.height };
   canvas.width = Math.round(view.pixelsWide * view.dpr); canvas.height = Math.round(view.pixelsHigh * view.dpr);
   game.resize(view.width, view.height);
-  ui.style.width = `${view.width}px`; ui.style.height = `${view.height}px`; ui.style.transform = `scale(${view.scale})`;
+  ui.style.width = `${view.width}px`; ui.style.height = `${view.height}px`;
+  // Scale UI layout before rasterization. A transformed parent resamples its
+  // already-painted child canvases and softens their pixel edges.
+  ui.style.setProperty('--ui-scale', String(view.scale));
   // UI shadows sit behind the foreground ground strip, as in the reference.
   ui.style.clipPath = `inset(0px 0px ${METRICS.groundHeight}px 0px)`;
   ui.style.setProperty('--buttons-y', `${game.ground - 60}px`);

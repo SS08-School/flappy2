@@ -22,6 +22,10 @@ function report(error){
 try{
   await until(()=>!$('account-button').hidden&&!$('account-button').disabled,'UI did not load');
   check(!$('rate-button'),'Rate removed');
+  const displayScale=$('game-frame').getBoundingClientRect().height/384;
+  check(Math.abs(Number(getComputedStyle($('game-ui')).zoom)-displayScale)<.001,'UI layout scale matches the game without a resampled parent transform');
+  check(getComputedStyle($('game-ui')).transform==='none','UI canvases avoid secondary transform filtering');
+  check(getComputedStyle($('game')).imageRendering==='crisp-edges','game sprites use crisp fractional scaling');
   for(const id of ['ready-back-art','panel-back-art','account-button-art','login-button-art','register-button-art','logout-button-art'])checkButtonBorder(id);
   const params=new URLSearchParams(location.search),stage=params.get('stage');
   $('account-button').click();
