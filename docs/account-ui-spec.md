@@ -24,7 +24,9 @@ New UI spacing, button widths and text centering must follow the pixel grid.
 - Logged-in top button shows the username and grows to fit on the pixel grid.
 - Profile shows username, flights, high score, weekly top 10/5/1 counters. Account
   numeric display may reach seven digits. Back closes; Logout immediately logs
-  out and returns home. Account UI has no sound or black fade; hide home buttons.
+  out and returns home. Account UI has no black fade; hide home buttons.
+  Successful registration/login plays the existing point sound once; logout plays
+  die. Opening panels, editing fields and failed submissions remain silent.
 
 ## Weekly leaderboard demo
 
@@ -43,7 +45,7 @@ New UI spacing, button widths and text centering must follow the pixel grid.
 - Smooth vertical scrolling, supplied scrollbar art, reset scroll to top every
   time the board opens. Panels may widen moderately for widescreen.
 - Leaderboard opening can use Play's swoosh. Back may use the existing fade and
-  swoosh. New account UI otherwise remains silent.
+  swoosh. Account success/logout sounds follow the rule above.
 
 ## Ready screen and input
 

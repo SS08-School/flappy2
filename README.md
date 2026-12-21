@@ -68,7 +68,8 @@ Refreshing deletes all fake accounts, login, account stats and generated demo
 entries, then generates a new demo board. This intentionally provides no real
 shared accounts, cross-device leaderboard or permanent weekly rewards yet. The
 existing anonymous local BEST remains separate. Ready has a bottom-left Back
-button which disappears on the first flap. Account panels are silent; leaderboard
+button which disappears on the first flap. Successful registration/login plays
+point, and logout plays die. Other account-panel actions remain silent; leaderboard
 and return-to-menu transitions use the existing swoosh/fade. Every visible new
 glyph, panel and button comes from the supplied modified atlas and its mockups.
 
@@ -161,6 +162,11 @@ database files remain untouched.
 ```sh
 npm test
 ```
+
+Menu navigation reuses button bitmaps, skips unchanged control properties each
+frame, and updates leaderboard rows only when their data changes. Performance
+checks exercise repeated navigation and confirm that countdown ticks reuse rows.
+Account audio checks cover successful registration/login, logout and silent failures.
 
 The account model has dedicated checks for username rules, refresh isolation,
 completed-run eligibility, ties, caps and weekly awards. For the isolated browser

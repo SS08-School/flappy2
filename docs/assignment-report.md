@@ -40,6 +40,16 @@ The existing gameplay and new session regression functions passed 45 checks,
 including fullscreen timing, immediate flaps, physics, pipe generation, scoring,
 asset integrity and responsive behavior.
 
+A subsequent menu-performance check on December 21 identified repeated button
+canvas recreation during screen changes. Caching removed 1,440 redundant button
+rebuilds in a twenty-cycle fixture; unchanged home controls also produced zero
+property writes over 240 frames. Countdown ticks reuse leaderboard rows. Isolated
+Chrome checks at phone and desktop widths passed repeated menu navigation and
+point-on-registration/login, die-on-logout and silent failed submissions. Input,
+fullscreen timing, audio, temporary-account, asset and server checks also passed.
+These checks do not measure latency on the user's physical monitor or replace
+the pending deployed manual test.
+
 ## Three prompts that worked
 
 1. “make the site work where the game covers the whole screen, no scrolling,

@@ -2,21 +2,30 @@ import { SessionDemo, countdown, visibleScore, visibleStat } from './session-dem
 import { drawNumber } from './assets.mjs';
 import { drawText, textWidth, fitText, drawUI, drawPanel, paintButton, drawRank } from './ui-art.mjs';
 
-export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model = new SessionDemo() }) {
+export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unlockAudio=()=>{}, onAccountSuccess=()=>{}, onLogout=()=>{}, model = new SessionDemo() }) {
   const el = id => document.getElementById(id);
   const panel=el('pixel-window'), art=el('pixel-window-art'), form=el('account-form');
   const scroll=el('leaderboard-scroll'), rows=el('leaderboard-rows'), track=el('leaderboard-track');
   const fields=[el('account-user'),el('account-pass'),el('account-confirm')];
   let kind=null,width=134,height=92,worldWidth=288,ground=336,ready=false;
   let message='',busy=false,success=false,closeTimer=null,generation=0,lastSecond=-1,lastBlink=-1,lastSync='',currentScreen='home';
+  let buttonKey='',staticButtonsPainted=false,boardWeek=null;
   const place=(element,x,y,w,h)=>{Object.assign(element.style,{left:`${x*2}px`,top:`${y*2}px`});if(w!==undefined)element.style.width=`${w*2}px`;if(h!==undefined)element.style.height=`${h*2}px`;};
   const clearFields=()=>{for(const input of fields){input.value='';input.disabled=false;}};
   const fieldGeometry=()=>{const x=width<130?60:Math.max(73,Math.floor(width*.52));return{x,width:width-x-5};};
   function buttonArt(){
     if(!ready)return;
-    paintButton(el('account-button-art'),'account',model.current?.username ?? 'ACCOUNT',Math.floor(worldWidth/2)-8);
-    for(const [id,name] of [['ready-back','back'],['panel-back','back'],['login-button','login'],['register-button','register'],['logout-button','logout']])paintButton(el(id+'-art'),name);
-    el('account-button').setAttribute('aria-label',model.current?`Account: ${model.current.username}`:'Account');
+    const label=model.current?.username??'ACCOUNT',maxWidth=Math.floor(worldWidth/2)-8,key=`${label}:${maxWidth}`;
+    if(key!==buttonKey){
+      buttonKey=key;paintButton(el('account-button-art'),'account',label,maxWidth);
+      el('account-button').setAttribute('aria-label',model.current?`Account: ${model.current.username}`:'Account');
+    }
+    // Native bitmap sizes never change with home/ready/flight/fade states.
+    // Reassigning canvas.width/height recreates their backing surfaces.
+    if(!staticButtonsPainted){
+      for(const [id,name] of [['ready-back','back'],['panel-back','back'],['login-button','login'],['register-button','register'],['logout-button','logout']])paintButton(el(id+'-art'),name);
+      staticButtonsPainted=true;
+    }
   }
   function layout(nextWidth=worldWidth,nextGround=ground){
     worldWidth=nextWidth;ground=nextGround;
@@ -25,7 +34,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
     const y=kind==='leaderboard'?(tallName?26:20):48;
     height=kind==='leaderboard'?146-y:92;
     place(panel,Math.floor((worldWidth/2-width)/2),y,width,height);
-    art.width=width;art.height=height;
+    if(art.width!==width)art.width=width;if(art.height!==height)art.height=height;
     place(el('panel-back'),Math.floor((width-34)/2),height+4);
     const {x:fieldX,width:fieldWidth}=fieldGeometry();
     fields.forEach((input,i)=>place(input,fieldX,29+i*10,fieldWidth,8));
@@ -33,7 +42,8 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
     place(el('register-button'),Math.floor((width-94)/2)+45,74);
     place(el('logout-button'),Math.floor((width-43)/2),74);
     place(scroll,4,16,width-11,height-28);place(track,width-7,16,5,height-28);
-    rows.width=width-11;rows.height=50*14;rows.style.height=`${rows.height*2}px`;
+    if(rows.width!==width-11)rows.width=width-11;
+    if(rows.height!==50*14){rows.height=50*14;rows.style.height=`${rows.height*2}px`;}
     buttonArt();paintRows();paint();
   }
   function open(next){
@@ -47,6 +57,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
     layout();onChange();
   }
   function close(){
+    if(!kind)return;
     generation++;clearTimeout(closeTimer);kind=null;panel.hidden=true;busy=false;success=false;
     clearFields();fields.forEach(input=>input.blur());onChange();focusGame();
   }
@@ -95,6 +106,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
     if(!ready||kind!=='leaderboard')return;
     const ctx=rows.getContext('2d');ctx.clearRect(0,0,rows.width,rows.height);ctx.imageSmoothingEnabled=false;
     const ranked=model.ranked(),right=rows.width-2,medalX=right-47,nameWidth=medalX-20;
+    boardWeek=model.endsAt;
     for(let i=0;i<50;i++){
       const y=i*14;drawRank(ctx,i+1,13,y+4);
       const entry=ranked[i];if(!entry)continue;
@@ -106,12 +118,14 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
   }
   async function submit(action){
     if(busy||success)return;
+    // Resume audio during the button gesture, before credential work awaits.
+    unlockAudio();
     busy=true;const token=++generation;el('login-button').disabled=el('register-button').disabled=true;
     try{
       const result=await (action==='login'?model.login(fields[0].value,fields[1].value):model.register(fields[0].value,fields[1].value,fields[2].value));
       if(token!==generation)return;
       message=result||'SUCCESS!';success=!result;
-      if(success){fields.forEach(input=>{input.disabled=true;input.blur();});buttonArt();closeTimer=setTimeout(()=>{if(token===generation)close();},1000);}
+      if(success){onAccountSuccess();fields.forEach(input=>{input.disabled=true;input.blur();});buttonArt();closeTimer=setTimeout(()=>{if(token===generation)close();},1000);}
     }catch{if(token===generation)message='PLEASE TRY AGAIN';}
     finally{if(token===generation){busy=false;el('login-button').disabled=el('register-button').disabled=success;paint();onChange();}}
   }
@@ -119,9 +133,9 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
   el('ready-back').addEventListener('click',()=>{if(currentScreen==='ready')onHome();});
   el('leaderboard-button').addEventListener('click',onLeaderboard);
   el('panel-back').addEventListener('click',()=>kind==='leaderboard'?onHome():close());
-  el('logout-button').addEventListener('click',()=>{model.logout();close();onHome({immediate:true,silent:true});});
+  el('logout-button').addEventListener('click',()=>{unlockAudio();model.logout();close();onHome({immediate:true,silent:true});onLogout();});
   el('login-button').addEventListener('click',()=>submit('login'));
-  form.addEventListener('submit',event=>{event.preventDefault();submit('register');});
+  form.addEventListener('submit',event=>{event.preventDefault();return submit('register');});
   fields.forEach(input=>{for(const event of ['input','focus','blur','keyup','click','select'])input.addEventListener(event,()=>{if(!success)message='';paint();});});
   scroll.addEventListener('scroll',paint,{passive:true});
   let drag=null;
@@ -150,7 +164,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, model
     tick(){
       if(!kind)return;
       const second=Math.floor(Date.now()/1000),blink=Math.floor(Date.now()/500);
-      if(second!==lastSecond){lastSecond=second;model.rollover();if(kind==='leaderboard'){paintRows();paint();}}
+      if(second!==lastSecond){lastSecond=second;model.rollover();if(kind==='leaderboard'){if(boardWeek!==model.endsAt)paintRows();paint();}}
       if(kind==='account'&&blink!==lastBlink){lastBlink=blink;paint();}
     },
   };

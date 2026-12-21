@@ -1,4 +1,11 @@
-const results=[];
+import { GameAudio } from '/audio.mjs';
+const results=[],sounds=[],buttonResizes=[];
+const playSound=GameAudio.prototype.play;
+GameAudio.prototype.play=function(name,...args){sounds.push(name);return playSound.call(this,name,...args);};
+for(const key of ['width','height']){
+  const descriptor=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,key);
+  Object.defineProperty(HTMLCanvasElement.prototype,key,{...descriptor,set(value){if(this.id.endsWith('-art')&&this.parentElement?.tagName==='BUTTON')buttonResizes.push(this.id);descriptor.set.call(this,value);}});
+}
 const $=id=>document.getElementById(id);
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label){for(let i=0;i<150;i++){if(fn())return;await wait(50);}throw new Error(label);}
@@ -23,10 +30,12 @@ try{
     check(!typed.defaultPrevented,'form typing is not consumed as flap input');
     $('account-form').requestSubmit();await wait(250);
     check(!$('pixel-window').hidden&&!$('register-button').disabled,'username with spaces is rejected and remains editable');
+    check(!sounds.includes('point'),'invalid registration is silent');
     const longName=stage==='longname'||stage==='longboard';
     fill('account-user',longName?'WWWWWWWWWWWWWWWWWWWW':'BirdTester');
     $('account-form').requestSubmit();
     await until(()=>$('account-pass').disabled,'registration success state');
+    check(sounds.filter(name=>name==='point').length===1,'registration plays point exactly once');
     check(!$('pixel-window').hidden,'success stays visible before closing');
     await until(()=>$('pixel-window').hidden,'success did not close');
     check($('account-button').getAttribute('aria-label').includes(longName?'WWWW':'BirdTester'),'username replaces account button');
@@ -36,6 +45,12 @@ try{
     $('account-button').click();check(!$('logout-button').hidden,'profile opens after registration');
     if(stage==='longname'){report();}else{
       $('panel-back').click();
+      const buttonSurfaces=buttonResizes.length;
+      for(let cycle=0;cycle<3;cycle++){
+        $('play-button').click();await until(()=>!$('ready-back').hidden&&!$('ready-back').disabled,'navigation Ready');
+        $('ready-back').click();await until(()=>!$('account-button').hidden&&!$('play-button').disabled,'navigation home');
+      }
+      check(buttonResizes.length===buttonSurfaces,'repeated menu navigation reuses button canvas surfaces');
       $('play-button').click();await until(()=>!$('ready-back').hidden&&!$('ready-back').disabled,'Ready Back did not appear');
       check(!document.fullscreenElement,'Play does not force fullscreen');
       $('ready-back').click();await until(()=>!$('account-button').hidden&&!$('play-button').disabled,'Ready Back did not return home');
@@ -61,10 +76,16 @@ try{
       check($('pixel-window').getBoundingClientRect().top>=$('account-button').getBoundingClientRect().bottom,'leaderboard clears the username button');
       if(stage==='leaderboard'||stage==='longboard'){report();}else{
         $('panel-back').click();await until(()=>!$('play-button').disabled&&!$('play-controls').hidden,'return home');
+        const beforeLogout=sounds.length;
         $('account-button').click();$('logout-button').click();check($('pixel-window').hidden,'logout closes profile immediately');
+        check(sounds.slice(beforeLogout).join(',')==='die','logout plays die without swoosh');
         check($('account-button').getAttribute('aria-label')==='Account','logout restores Account');
-        $('account-button').click();fill('account-user','BirdTester');fill('account-pass','demo123');$('login-button').click();
+        const beforeLogin=sounds.length;
+        $('account-button').click();fill('account-user','BirdTester');fill('account-pass','wrong');$('login-button').click();await wait(250);
+        check(sounds.length===beforeLogin,'invalid login is silent');
+        fill('account-pass','demo123');$('login-button').click();
         await until(()=>$('pixel-window').hidden,'login success did not close');
+        check(sounds.slice(beforeLogin).join(',')==='point','successful login plays point exactly once');
         check($('account-button').getAttribute('aria-label').includes('BirdTester'),'temporary login works');
         report();
       }

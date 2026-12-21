@@ -75,11 +75,16 @@ function resultState() { return resultPresentation(impact?.elapsed ?? 0, finalSc
 function updateControls() {
   const result = resultState();
   const showReplay = screen === 'over' && result.finished;
-  $('play-controls').hidden = !loaded || gameUI?.modalActive || !(screen === 'home' || showReplay);
-  $('play-button').disabled = scene.phase !== 'idle' || (screen === 'over' && result.replayOpacity === 0);
-  $('play-controls').style.opacity = String(screen === 'over' ? result.replayOpacity : 1);
+  const controls=$('play-controls'),play=$('play-button');
+  const hidden=Boolean(!loaded || gameUI?.modalActive || !(screen === 'home' || showReplay));
+  const disabled=scene.phase !== 'idle' || (screen === 'over' && result.replayOpacity === 0);
+  const opacity=String(screen === 'over' ? result.replayOpacity : 1);
+  if(controls.hidden!==hidden)controls.hidden=hidden;
+  if(play.disabled!==disabled)play.disabled=disabled;
+  if(controls.style.opacity!==opacity)controls.style.opacity=opacity;
   const flash = impact ? impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).flash : 0;
-  ui.style.opacity = String((1 - sceneBlack) * (1 - flash));
+  const uiOpacity=String((1 - sceneBlack) * (1 - flash));
+  if(ui.style.opacity!==uiOpacity)ui.style.opacity=uiOpacity;
   gameUI?.sync({loaded,screen,busy:scene.phase!=='idle'});
 }
 function paintControls() {
@@ -109,7 +114,7 @@ function resize() {
   if (!document.hidden) pageFocused = document.hasFocus?.() ?? pageFocused;
   resetFrameTiming();
 }
-gameUI=createGameUI({onChange:updateControls,onHome:returnHome,onLeaderboard:prepareLeaderboard,focusGame:()=>canvas.focus({preventScroll:true})});
+gameUI=createGameUI({onChange:updateControls,onHome:returnHome,onLeaderboard:prepareLeaderboard,focusGame:()=>canvas.focus({preventScroll:true}),unlockAudio:()=>audio.unlock(),onAccountSuccess:()=>audio.play('point'),onLogout:()=>{audio.stop();audio.play('die');}});
 new ResizeObserver(resize).observe($('game-frame'));
 resize();
 
