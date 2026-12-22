@@ -106,11 +106,11 @@ The supplied point recording has a PCM WAV runtime copy so mobile playback does 
 
 A visible physical press restores the game’s focus state even if the browser sends its focus event later. Ready-screen taps during the transition are retained and applied when the fade finishes. Flap impulses still apply inside the input handler at the event timestamp, independent of render rate.
 
-Game surfaces and sprite controls cancel native long-press gestures at touchstart
-in addition to the CSS selection/callout rules. Touch controls receive one action
-on release; flap input still uses immediate pointerdown. Stray document selections
-are cleared. Account fields retain native keyboard/caret editing, and the weekly
-board retains native touch scrolling.
+Game surfaces cancel native long-press gestures at touchstart in addition to the
+CSS selection/callout rules. Sprite buttons retain native browser taps/clicks;
+there is no synthetic touchend click replacement. Flap input still uses immediate
+pointerdown. Stray document selections are cleared. Account fields retain native
+keyboard/caret editing, and the weekly board retains native touch scrolling.
 
 The leaderboard's empty scrollbar track ignores taps. Only grabbing its visible
 thumb starts a drag; list swipes and mouse-wheel scrolling remain native. The

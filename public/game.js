@@ -243,31 +243,14 @@ function clearPageSelection(){
   if(selection?.rangeCount)selection.removeAllRanges();
 }
 document.addEventListener('selectionchange',clearPageSelection);
-// CSS alone can still allow a long-press magnifier on mobile canvases. Cancel
-// that native gesture at touchstart, leaving pointerdown flaps immediate.
-let touchedButton=null;
+// Cancel native long presses on the game surface only. Buttons must retain
+// their trusted browser click (including fullscreen and form submission).
 document.addEventListener('touchstart',event=>{
   if(event.target?.closest?.('.pixel-input'))return;
+  if(event.target?.closest?.('button')){clearPageSelection();return;}
   if(gameUI.modalActive&&event.target?.closest?.('#leaderboard-scroll'))return;
   event.preventDefault();clearPageSelection();
-  const touch=event.changedTouches[0],button=event.target?.closest?.('button');
-  if(!touchedButton&&touch&&button&&!button.disabled)touchedButton={button,id:touch.identifier,x:touch.clientX,y:touch.clientY};
 },{capture:true,passive:false});
-document.addEventListener('touchend',event=>{
-  if(!touchedButton)return;
-  const touch=[...event.changedTouches].find(t=>t.identifier===touchedButton.id);
-  if(!touch)return;
-  event.preventDefault();
-  const {button,x,y}=touchedButton;touchedButton=null;
-  const bounds=button.getBoundingClientRect();
-  // Allow the sprite's small pressed-state visual shift at the original edge.
-  if(!button.disabled&&bounds.width>0&&bounds.height>0&&Math.hypot(touch.clientX-x,touch.clientY-y)<=10&&touch.clientX>=bounds.left-10&&touch.clientX<=bounds.right+10&&touch.clientY>=bounds.top-10&&touch.clientY<=bounds.bottom+10){
-    // Canceling touchstart suppresses the browser's compatibility click. Restore
-    // exactly one button action here, inside the real touchend user gesture.
-    button.click();
-  }
-},{capture:true,passive:false});
-document.addEventListener('touchcancel',()=>{touchedButton=null;},{capture:true});
 for(const type of ['selectstart','dragstart','contextmenu','dblclick','gesturestart','gesturechange','gestureend','touchmove']){
   document.addEventListener(type,event=>{
     if(type==='touchmove'&&gameUI.modalActive&&event.target?.closest?.('#leaderboard-scroll'))return;

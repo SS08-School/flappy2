@@ -84,6 +84,16 @@ UI flows passed: they cover selection cancellation, one button action per touch
 release, drag/cancel handling, immediate flaps, account editing and native board
 scrolling. Native long-press UI on actual phones remains a manual check.
 
+The user then reported that mobile buttons no longer worked. The broad
+touchstart cancellation had suppressed native button clicks and relied on a
+synthetic replacement; the earlier synthetic-event tests did not catch this.
+The correction exempts buttons and removes that replacement, preserving trusted
+native clicks. Ten targeted checks passed. A new isolated Chrome driver sends
+native touch input: Account, Register, Login, Logout, Play, both Back controls,
+leaderboard swipe, gameplay tap and Replay passed, with 17 trusted button clicks.
+The fullscreen tap reached the API, but headless Chrome rejected entry as
+"not granted"; fullscreen entry on a real phone remains unverified.
+
 The scrollbar follow-up passed six targeted model/UI/server checks and isolated
 portrait/desktop browser flows. Empty-track taps leave the list unchanged; only
 the visible thumb starts a pointer-specific, clamped drag. Pixel checks confirm

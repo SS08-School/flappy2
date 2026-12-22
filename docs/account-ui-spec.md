@@ -69,10 +69,11 @@ Add Back at bottom left before the first flap; return to home. Hide it when
 flight starts. Keep gameplay taps immediate, prevent page selection/scrolling,
 and allow intended account text entry and leaderboard touch scrolling. Keep
 physics and obstacle behavior unchanged across device sizes and orientations.
-Cancel native long-press defaults on the game and sprite buttons at touchstart,
-without delaying pointerdown flaps. Restore one control action on touch release
-and cancel it for dragged-off or canceled gestures. Clear stray document
-selections while retaining native account-field editing and leaderboard scrolling.
+Cancel native long-press defaults on the game surface without delaying pointerdown
+flaps. Sprite buttons retain native browser taps and trusted clicks; do not replace
+them with synthetic touchend clicks. CSS and context-menu guards protect controls.
+Clear stray document selections while retaining native account-field editing and
+leaderboard scrolling.
 
 Implementation: `public/session-demo.mjs` owns page-memory account/stat/weekly
 rules, `public/ui-art.mjs` draws the supplied crops and font, and

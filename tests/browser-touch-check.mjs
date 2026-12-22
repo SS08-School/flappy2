@@ -1,0 +1,87 @@
+// Local-only Chrome touch-input regression driver. Unlike dispatchEvent(), CDP
+// touch input exercises the browser's native pointer/touch/click synthesis.
+// Requires Node 22+; run against an isolated headless Chrome with a localhost
+// debugging port. This driver is never served or imported by the game.
+import assert from 'node:assert/strict';
+const [base='http://localhost:3000',debug='http://127.0.0.1:9332']=process.argv.slice(2);
+let targets;
+for(let attempt=0;attempt<100;attempt++){
+  try{targets=await(await fetch(debug+'/json/list')).json();break;}
+  catch{await new Promise(resolve=>setTimeout(resolve,50));}
+}
+if(!targets)throw Error('Isolated Chrome debugging endpoint did not become ready');
+const target=targets.find(page=>page.type==='page');
+if(!target)throw Error('Isolated Chrome has no test page');
+const socket=new WebSocket(target.webSocketDebuggerUrl),pending=new Map();let serial=0;
+await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
+socket.addEventListener('message',event=>{
+  const message=JSON.parse(event.data),request=pending.get(message.id);if(!request)return;
+  pending.delete(message.id);clearTimeout(request.timer);
+  if(message.error)request.reject(Error(message.error.message));else request.resolve(message.result);
+});
+socket.addEventListener('close',()=>{for(const request of pending.values()){clearTimeout(request.timer);request.reject(Error('Test browser closed'));}pending.clear();});
+const command=(method,params={})=>new Promise((resolve,reject)=>{
+  const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('Timed out: '+method));},10000);
+  pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));
+});
+const evaluate=async expression=>{
+  const value=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+  if(value.exceptionDetails)throw Error(JSON.stringify(value.exceptionDetails));return value.result.value;
+};
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(expression,label){for(let i=0;i<160;i++){if(await evaluate(expression))return;await wait(50);}throw Error(label);}
+async function tapAt(x,y){
+  await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1,radiusX:2,radiusY:2,force:1}]});
+  await wait(60);await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(100);
+}
+async function tap(id){
+  const point=await evaluate(`(()=>{const e=document.getElementById(${JSON.stringify(id)}),r=e.getBoundingClientRect();if(e.hidden||e.disabled||!r.width||!r.height)throw Error('Not tappable: '+e.id);return{x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  await tapAt(point.x,point.y);
+}
+const results=[];
+try{
+  await command('Page.enable');
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true,screenWidth:390,screenHeight:844});
+  await command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await command('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await command('Page.navigate',{url:base});
+  await until(`document.getElementById('account-button')&&!document.getElementById('account-button').hidden&&!document.getElementById('account-button').disabled`,'Game did not load');
+  await evaluate(`window.touchClicks=[];document.addEventListener('click',event=>{const button=event.target.closest('button');if(button)touchClicks.push({id:button.id,trusted:event.isTrusted});},true);`);
+  await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),false);results.push('Native Account tap opens its panel');
+  await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);
+  await tap('account-button');
+  await evaluate(`for(const [id,value]of [['account-user','TouchTester'],['account-pass','TemporaryDemo123'],['account-confirm','TemporaryDemo123']]){const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));}`);
+  await tap('register-button');await until(`document.getElementById('pixel-window').hidden`,'Native Register tap did not submit/close');results.push('Native Register tap submits the form');
+  await tap('account-button');await tap('logout-button');assert.equal(await evaluate(`document.getElementById('account-button').getAttribute('aria-label')`),'Account');results.push('Native Logout tap works');
+  await tap('account-button');
+  await evaluate(`document.getElementById('account-user').value='touchtester';document.getElementById('account-pass').value='TemporaryDemo123';`);
+  await tap('login-button');await until(`document.getElementById('pixel-window').hidden`,'Native Login tap did not close');results.push('Native Login tap works');
+  await tap('account-button');await tap('panel-back');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);
+  await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Play tap did not open Ready');
+  await tap('ready-back');await until(`!document.getElementById('account-button').hidden&&!document.getElementById('play-button').disabled`,'Native Ready Back tap did not return home');results.push('Native Play and Back taps work');
+  await tap('leaderboard-button');await until(`!document.getElementById('leaderboard-scroll').hidden&&!document.getElementById('panel-back').disabled`,'Native leaderboard tap failed');results.push('Native leaderboard tap works');
+  const board=await evaluate(`(()=>{const r=document.getElementById('leaderboard-scroll').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*.8,end:r.y+r.height*.25};})()`);
+  await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:board.x,y:board.y,id:1}]});
+  for(let i=1;i<=12;i++){await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:board.x,y:board.y+(board.end-board.y)*i/12,id:1}]});await wait(20);}
+  await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(300);
+  assert.ok(await evaluate(`document.getElementById('leaderboard-scroll').scrollTop>0`),'Native finger swipe did not scroll');results.push('Native finger swipe scrolls leaderboard');
+  await tap('panel-back');await until(`!document.getElementById('play-button').disabled&&!document.getElementById('play-controls').hidden`,'Board Back tap failed');
+  await evaluate(`window.fullscreenProbe={calls:0,error:null,changes:[]};const nativeFullscreen=document.documentElement.requestFullscreen;document.documentElement.requestFullscreen=function(...args){fullscreenProbe.calls++;return nativeFullscreen.apply(this,args).catch(error=>{fullscreenProbe.error=error.message;throw error;});};document.addEventListener('fullscreenchange',()=>fullscreenProbe.changes.push(!!document.fullscreenElement));`);
+  await tap('fullscreen-button');await wait(300);
+  const fullscreen=await evaluate('({...fullscreenProbe,active:!!document.fullscreenElement,enabled:document.fullscreenEnabled,clicks:touchClicks.slice(-3)})');
+  assert.equal(fullscreen.calls,1,'Trusted fullscreen tap must invoke the browser API once');
+  if(fullscreen.error){results.push('Trusted fullscreen tap reaches API (test browser refused: '+fullscreen.error+')');}
+  else{
+    assert.equal(fullscreen.active,true,JSON.stringify(fullscreen));
+    await tap('fullscreen-button');await until(`!document.fullscreenElement`,'Native fullscreen tap did not exit');results.push('Trusted fullscreen taps enter and exit');
+  }
+  await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Second Play failed');
+  const field=await evaluate(`(()=>{const r=document.getElementById('game').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*.45};})()`);
+  await tapAt(field.x,field.y);assert.equal(await evaluate(`document.getElementById('ready-back').hidden`),true);results.push('Native gameplay tap still flaps');
+  await until(`!document.getElementById('play-controls').hidden&&!document.getElementById('play-button').disabled`,'Run did not finish');
+  await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Replay failed');results.push('Native Replay tap works');
+  const clicks=await evaluate('touchClicks');assert.ok(clicks.length>0&&clicks.every(event=>event.trusted),'Button actions must come from trusted browser clicks');
+  console.log(JSON.stringify({passed:results,trustedClicks:clicks.length}));
+}finally{
+  await command('Browser.close').catch(()=>{});socket.close();
+}

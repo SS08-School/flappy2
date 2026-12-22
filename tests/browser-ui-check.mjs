@@ -46,8 +46,9 @@ try{
   const selection=document.getSelection(),range=document.createRange();range.selectNodeContents(document.body);selection.addRange(range);
   document.dispatchEvent(new Event('selectionchange'));check(selection.rangeCount===0,'stray page selection clears outside account fields');
   const accountBounds=$('account-button').getBoundingClientRect(),touchX=accountBounds.left+5,touchY=accountBounds.top+5;
-  check(touchControl('touchstart',$('account-button'),touchX,touchY).defaultPrevented,'long press on a sprite button cancels native selection');
+  check(!touchControl('touchstart',$('account-button'),touchX,touchY).defaultPrevented,'sprite buttons retain the browser native tap/click behavior');
   touchControl('touchend',$('account-button'),touchX,touchY);
+  $('account-button').click();
   await until(()=>!$('pixel-window').hidden,'account opens');
   check($('play-controls').hidden,'home controls hidden under account panel');
   check(!touchControl('touchstart',$('account-user'),touchX,touchY).defaultPrevented,'account inputs retain native keyboard focus');

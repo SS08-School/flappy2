@@ -587,14 +587,11 @@ export async function checkMobileSelection(){
   const button=c.elements.get('fullscreen-button'),buttonTarget={closest:s=>s==='button'||s==='[data-ui-control="fullscreen"]'?button:null};
   c.controller.game.bird.vy=200;
   c.events.get('pointerdown')({button:0,target:buttonTarget,preventDefault(){}});
-  assert.equal(touch('touchstart',buttonTarget),true);
-  assert.equal(touch('touchend',buttonTarget),true);
-  assert.equal(fullscreen,1,'blocked native touch click is replaced by exactly one fullscreen action on release');
+  assert.equal(touch('touchstart',buttonTarget),false,'sprite buttons retain native tap/click synthesis');
+  assert.equal(c.events.has('touchend'),false,'there is no custom touchend click replacement');
+  button.click();
+  assert.equal(fullscreen,1,'native button click reaches its fullscreen action');
   assert.equal(c.controller.game.bird.vy,200,'touching the fullscreen control never also flaps');
-  touch('touchstart',buttonTarget);touch('touchend',buttonTarget,150);
-  assert.equal(fullscreen,1,'dragging off a control cancels its touch activation');
-  touch('touchstart',buttonTarget);c.events.get('touchcancel')();touch('touchend',buttonTarget);
-  assert.equal(fullscreen,1,'canceled gestures never activate controls');
   const input=c.elements.get('account-user');input.closest=s=>s==='.pixel-input'?input:null;input.focus();
   c.selection.rangeCount=1;c.events.get('selectionchange')();
   assert.equal(c.selection.rangeCount,1,'account caret and keyboard selection remain native');
