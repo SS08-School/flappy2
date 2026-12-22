@@ -3,7 +3,7 @@ import { checkEngine, checkServer, checkAssets, checkPipeTiming, checkClassicVar
 import { checkClient, checkGroundLoop, checkPipeAnchoring, checkBirdAnimation, checkRefreshRates, checkPipeSampling, checkInputLatency, checkResponsiveClient, checkDeviceInvariantGameplay, checkPreciseInputTiming, checkFullscreenInputTiming, checkManualFullscreen,checkBackgroundPlay,checkFullscreenButton,checkMobileSelection,checkMobileRendering,checkSafeAreaScore,checkUniformSpriteScale,checkGroundFade } from './client-checks.mjs';
 import { checkPresentation, checkBirdVariants, checkNewBestPlacement, checkDeathContinuity } from './presentation-checks.mjs';
 import { checkAudio, checkGlimmer } from './audio-checks.mjs';
-import { checkScoreDigits } from './score-checks.mjs';
+import { checkScoreDigits,checkTemporaryBest } from './score-checks.mjs';
 import { checkBackgroundJoins } from './background-checks.mjs';
 import { checkDifficulty, checkLevel3Client, checkFloorVisibility, checkStationaryBankAlignment, checkLiveChunkQueue, checkMovingSpeedVariety } from './difficulty-checks.mjs';
 import { checkPassages, checkChunkContinuity, checkWindingTunnels, checkRoofApproach, checkOverlayTips, checkTurnWindows } from './passage-checks.mjs';
@@ -42,6 +42,7 @@ test('240 FPS cap and refresh-independent motion', checkRefreshRates);
 
 test('stable pipe pixels at fractional scales and high refresh rates', checkPipeSampling);
 test('scorecard digit identity from actual sprite pixels', checkScoreDigits);
+test('test-mode BEST is isolated by temporary account and cleared on refresh',checkTemporaryBest);
 test('next-frame keyboard and pointer response', checkInputLatency);
 test('responsive game screens and live resizing', checkResponsiveClient);
 

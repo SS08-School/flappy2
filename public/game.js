@@ -31,7 +31,7 @@ let clock = 0, previous = performance.now(), landDistance = 0;
 const RENDER_INTERVAL = 1000 / 240;
 const FRAME_TOLERANCE = .25; // Avoid missing a refresh over sub-millisecond timestamp jitter.
 let nextFrameAt = previous + RENDER_INTERVAL;
-let best = 0, previousBest = 0, finalScore = 0, newBest = false;
+let previousBest = 0, finalScore = 0, newBest = false;
 let scene = { phase: reducedMotion ? 'idle' : 'in', elapsed: 0 }, sceneBlack = reducedMotion ? 0 : 1;
 let readyAge = 0, readyExitAge = null, flapElapsed = Infinity;
 let pendingReadyFlap = false;
@@ -42,11 +42,12 @@ let glimmer = new MedalGlimmer();
 let gameUI = null;
 
 try {
-  const saved = localStorage.getItem('flappy-best');
-  const legacy = JSON.parse(localStorage.getItem('flabby-guest') || '{}').best;
-  const value = Number(saved ?? legacy ?? 0);
-  if (Number.isSafeInteger(value) && value >= 0) best = value;
+  // Testing mode is page-only, including the crash-screen BEST. Remove the
+  // game's older device-wide records instead of importing them into new users.
+  localStorage.removeItem('flappy-best');
+  localStorage.removeItem('flabby-guest');
 } catch {}
+const accountBest=()=>gameUI?.model.current?.highScore??0;
 
 const game = new Game({ chunkPrefetch:createChunkPrefetch(), onEvent(type, data) {
   if (type === 'flap') audio.play('wing');
@@ -55,18 +56,16 @@ const game = new Game({ chunkPrefetch:createChunkPrefetch(), onEvent(type, data)
     // Ground-only crashes have no subsequent falling whistle.
     if (game.bird.y + game.bird.radius < game.ground) audio.play('die', DEATH_SOUND_DELAY);
     impact = captureImpact();
-    previousBest = best; finalScore = game.score; screen = 'hit'; updateControls();
+    previousBest = accountBest(); finalScore = game.score; screen = 'hit'; updateControls();
   }
   if (type === 'score') {
     audio.play('point');
     canvas.setAttribute('aria-label', `Score ${data.score}. Tap, Space, W, or Up to flap.`);
   }
   if (type === 'over') {
-    if (!impact) { impact = captureImpact(); previousBest = best; }
+    if (!impact) { impact = captureImpact(); previousBest = accountBest(); }
     screen = 'over'; finalScore = data.score; newBest = finalScore > previousBest;
-    best = Math.max(best, finalScore);
     gameUI?.model.finishFlight(finalScore);
-    try { localStorage.setItem('flappy-best', String(best)); } catch {}
     updateControls();
   }
 } });
@@ -80,7 +79,15 @@ function captureImpact() {
 }
 
 function resultState() { return resultPresentation(impact?.elapsed ?? 0, finalScore, reducedMotion); }
+function fitUIClip(){
+  if(!view)return;
+  // Ready Back can sit in the mobile ground. Keep the original foreground
+  // clipping for the other screens so their button shadows remain unchanged.
+  const clip=coarsePointer&&screen==='ready'?'none':`inset(0px 0px ${view.groundHeight}px 0px)`;
+  if(ui.style.clipPath!==clip)ui.style.clipPath=clip;
+}
 function updateControls() {
+  fitUIClip();
   const result = resultState();
   const showReplay = screen === 'over' && result.finished;
   const controls=$('play-controls'),play=$('play-button');
@@ -133,10 +140,10 @@ function resize() {
   ui.style.setProperty('--ui-scale', String(view.scale));
   // UI shadows sit behind the foreground ground strip, as in the reference.
   const hudGround=view.sceneHeight-view.groundHeight;
-  ui.style.clipPath = `inset(0px 0px ${view.groundHeight}px 0px)`;
+  fitUIClip();
   ui.style.setProperty('--buttons-y', `${coarsePointer?Math.floor((hudGround-78)/2)*2:hudGround-60}px`);
   ui.style.setProperty('--buttons-gap', `${Math.max(8,Math.min(16,view.width-232))}px`);
-  ui.style.setProperty('--ready-back-y', `${coarsePointer?Math.floor((hudGround-32)/2)*2:hudGround-36}px`);
+  ui.style.setProperty('--ready-back-y', `${coarsePointer?Math.floor((view.sceneHeight-32)/2)*2:hudGround-36}px`);
   gameUI?.resize(view.width,hudGround,safeTop/view.scale);
   paintControls();
   // Fullscreen/F11 and monitor changes can stall callbacks while the browser

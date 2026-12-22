@@ -28,6 +28,9 @@ distinct dark bottom rows from the 127-row source panel.
   rows. Dynamic-width Account buttons retain the white border above those rows.
 - Accounts exist only in page memory. No database, server sessions, cookies,
   localStorage or sessionStorage for this demo. Refresh clears account state.
+- Crash-screen BEST belongs only to the active temporary account. Guests retain
+  no BEST between flights. Remove obsolete `flappy-best` and `flabby-guest` device
+  records on load; a refreshed account with the same name must start at zero.
 - Register logs in immediately, centers “Success!” for one second, then closes.
   Center “Username taken!” if a duplicate exists in the current page session.
 - Logged-in top button shows the username and grows to fit on the pixel grid.

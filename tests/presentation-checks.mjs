@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { TRANSITION_TIMING, transitionEase, resultPresentation } from '../public/transitions.mjs';
 import { flapAngle, impactPresentation, wingPose, BIRD_TIMING, UP_TILT } from '../public/bird-presentation.mjs';
 import { createClient } from './client-checks.mjs';
+import { SessionDemo } from '../public/session-demo.mjs';
 
 export function checkPresentation() {
   assert.equal(transitionEase(0),0); assert.equal(transitionEase(1),1);
@@ -49,7 +50,8 @@ export async function checkBirdVariants(){
   return 'All three official bird colors and both run backgrounds are independent from the menu, including first play and replay.';
 }
 export async function checkNewBestPlacement(){
-  const c=await createClient({width:288,height:384});c.controller.prepareRun();c.controller.flap();
+  const model=new SessionDemo({demoCount:0});await model.register('PilotTest','Demo123','Demo123');
+  const c=await createClient({width:288,height:384,sessionModel:model});c.controller.prepareRun();c.controller.flap();
   const game=c.controller.game;game.score=1;game.bird.y=game.ground;c.tick(.02);
   const commands=c.elements.get('game').context.commands;
   const badge=commands.find(p=>p.kind==='image'&&p.args[0]===224&&p.args[1]===1002&&p.args[2]===32);

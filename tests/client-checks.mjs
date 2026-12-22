@@ -5,8 +5,8 @@ import { Game, METRICS, PHYSICS, viewportLayout } from '../public/engine.mjs';
 import { LEVEL3_TEST_SCORE, createLevel3Chunk, pipePose, pipeShaftLength, pipeBounds, level3PipeHits } from '../public/difficulty.mjs';
 import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 
-export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, safeTop=0, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
-  const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map(),backgrounds=[];
+export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, safeTop=0, storage=new Map(), sessionModel={current:null,startFlight(){},finishFlight(){}}, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
+  const elements = new Map(), frames = [], stored = storage, images = [], events = new Map(), windowEvents=new Map(),timers=new Map(),backgrounds=[];
   let rect = { width, height }, now = 0, document, focused = true;
   const selection={rangeCount:0,removeAllRanges(){this.rangeCount=0;}};
   function makeContext() {
@@ -56,12 +56,12 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     // Gameplay fixtures isolate the UI renderer; account behavior has its own
     // model/controller checks and real-browser verification.
     loadUIAssets:()=>Promise.resolve(),
-    createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen,fullscreenAvailable}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';elements.get('fullscreen-button').hidden=!loaded||!fullscreenAvailable||screen==='playing'||screen==='hit';}}),
+    createGameUI:()=>({modalActive:false,model:sessionModel,close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen,fullscreenAvailable}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';elements.get('fullscreen-button').hidden=!loaded||!fullscreenAvailable||screen==='playing'||screen==='hit';}}),
     matchMedia:query=>({matches:query.includes('coarse')?coarsePointer:reducedMotion}), ResizeObserver:class { observe() {} },
     requestAnimationFrame:callback=>frames.push(callback),
     OffscreenCanvas:class{constructor(width,height){this.width=width;this.height=height;this.context=makeContext();backgrounds.push(this);}getContext(){return this.context;}},
     setTimeout(fn){const id=Symbol();timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
-    localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
+    localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)},
     Image:class { set src(value) { images.push(value); queueMicrotask(()=>this.onload()); } },
     fetch() { throw new Error('No account or leaderboard APIs may be called'); },
   };
@@ -109,7 +109,7 @@ export async function checkClient({ reducedMotion = true } = {}) {
   c.resize(390,520); assert.equal(controller.game.width,288); assert.equal(controller.game.height,384);
   controller.game.score=12; controller.game.hit();
   for(let i=0;i<120&&controller.game.state!=='over';i++)c.tick(1/60);
-  assert.equal(controller.screen(),'over'); assert.equal(stored.get('flappy-best'),'12');
+  assert.equal(controller.screen(),'over'); assert.equal(stored.has('flappy-best'),false,'test-mode results are never persisted');
   if (!reducedMotion) { assert.equal(elements.get('play-controls').hidden,true); c.tick(3); }
   assert.equal(elements.get('play-controls').hidden,false);
   controller.prepareRun(); if(!reducedMotion)c.tick(.9);
@@ -587,12 +587,13 @@ export async function checkMobileRendering(){
   const groundY=844-112*uiScale,playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
   assert.ok(playBottom<groundY&&groundY-playBottom<20,'complete Play/Leaderboard buttons sit close above the lower ground edge');
   const backBottom=(parseFloat(ui['--ready-back-y'])+28)*uiScale;
-  assert.ok(backBottom<groundY&&groundY-backBottom<10,'ready Back sits close to the lower ground edge');
+  assert.ok(backBottom>groundY&&backBottom<=844&&844-backBottom<10,'mobile Ready Back sits at the bottom of the sand, outside the flight area');
   assert.equal(c.backgrounds.length,1);
   const background=c.backgrounds[0],paintCount=background.context.renderCount;
   for(let i=0;i<30;i++)c.tick(1/120);
   assert.equal(background.context.renderCount,paintCount,'static skyline is rasterized once, not on every frame');
-  c.controller.prepareRun();c.controller.flap();
+  c.controller.prepareRun();assert.equal(ui.clipPath,'none','Ready Back is not clipped by the foreground ground');c.controller.flap();
+  assert.notEqual(ui.clipPath,'none','first flap restores the original foreground clip');
   for(let i=0;i<15;i++){c.tick(1/120);if(i%5===0)c.controller.flap();}
   assert.equal(background.context.renderCount,paintCount+1,'night scenery replaces the day cache only once across repeated flaps');
   assert.equal(background.context.commands.find(q=>q.kind==='fill').color,'#008793','night changes the actual full-height sky');

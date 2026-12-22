@@ -46,6 +46,7 @@ const results=[];
 try{
   await command('Page.enable');
   await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+    try{localStorage.setItem('flappy-best','9999');localStorage.setItem('flabby-guest','{"best":8888}');}catch{}
     window.spriteScales={};
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
@@ -61,6 +62,7 @@ try{
   await command('Emulation.setFocusEmulationEnabled',{enabled:true});
   await command('Page.navigate',{url:base});
   await until(`document.getElementById('account-button')&&!document.getElementById('account-button').hidden&&!document.getElementById('account-button').disabled`,'Game did not load');
+  assert.equal(await evaluate(`localStorage.getItem('flappy-best')===null&&localStorage.getItem('flabby-guest')===null`),true,'loading testing mode clears legacy device scores');results.push('Legacy device BEST records are cleared');
   const layout=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return{background:getComputedStyle(document.body).backgroundImage,frame:[r.width,r.height],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],viewport:[innerWidth,innerHeight]};})()`);
   assert.deepEqual(layout.frame,layout.viewport,'portrait game canvas fills the actual viewport, without decorative top/bottom bands');
   assert.deepEqual(layout.scroll,layout.viewport,'portrait layout never adds page scrolling');
@@ -97,6 +99,11 @@ try{
   assert.ok(Math.abs(scales.bird.scale-scales.ui*scales.dpr)<.001,'DOM buttons and canvas sprites share one display scale');
   assert.ok(Math.abs(scales.back-scales.ui)<.001,'Back preserves the custom sheet 1:2 conversion and common display scale');
   assert.ok(34*scales.ui/896>=.06&&34*scales.ui/896<=.069,'the portrait bird matches the iPhone video at roughly 6–7% of screen height');
+  const back=await evaluate(`(()=>{const r=document.getElementById('ready-back').getBoundingClientRect();return{top:r.top,bottom:r.bottom,clip:document.getElementById('game-ui').style.clipPath};})()`);
+  assert.ok(back.top>controls.ground,'mobile Ready Back stays below the flight area');
+  const bottomInset=safeAreas?34:0;
+  assert.ok(back.bottom<=896-bottomInset&&back.bottom>896-bottomInset-12,'mobile Ready Back sits near the bottom while clearing the Home inset');
+  assert.equal(back.clip,'none','the relocated Back is not clipped by the ground');results.push('Ready Back sits at the safe bottom of the ground');
   results.push('Bird, Tap tutorial and Back retain their original relative pixel sizes');
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT.replace('.png','-ready.png'),Buffer.from(image.data,'base64'));}
   if(safeAreas){
@@ -133,6 +140,7 @@ try{
   assert.equal(lowerPixels.white,0,'active flight has no stray white artwork below the ground');
   assert.deepEqual(lowerPixels.bottom,[222,216,149,255],'the actual ground sand reaches the bottom of the portrait canvas');results.push('Active flight has continuous sand and no white artwork below ground');
   await until(`!document.getElementById('play-controls').hidden&&!document.getElementById('play-button').disabled`,'Run did not finish');
+  assert.equal(await evaluate(`localStorage.getItem('flappy-best')===null&&localStorage.getItem('flabby-guest')===null`),true,'finishing a run never recreates persistent scores');
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Replay failed');results.push('Native Replay tap works');
   await command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:3,mobile:true,screenWidth:844,screenHeight:390});
   await until(`Math.abs(document.getElementById('game-frame').getBoundingClientRect().width-844)<1`,'Phone landscape did not fill the screen width');

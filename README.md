@@ -80,8 +80,10 @@ Top 10/5/1 counters update at an eligible reset while the page remains open.
 Refreshing deletes all fake accounts, login, account stats and generated demo
 entries, then generates a new demo board. This intentionally provides no real
 shared accounts, cross-device leaderboard or permanent weekly rewards yet. The
-existing anonymous local BEST remains separate. Ready has a bottom-left Back
-button which disappears on the first flap. Successful registration/login plays
+crash-screen BEST uses only the current temporary account's high score. Guests
+retain no BEST between flights, and older device-wide BEST records are removed
+when the page loads. Ready has a bottom-left Back button, placed at the safe bottom
+of the ground on mobile, which disappears on the first flap. Successful registration/login plays
 point, and logout plays die. Other account-panel actions remain silent; leaderboard
 and return-to-menu transitions use the existing swoosh/fade. Every visible new
 glyph, panel and button comes from the supplied modified atlas and its mockups.
@@ -188,8 +190,10 @@ Each actual flap plays wing, each passed pipe plays point, and a collision plays
 
 The medal glimmer follows the supplied `17-57-55` capture: small, medium, large, medium, small official sparkle frames at 10 Hz. Each half-second pulse stays at one random position, then jumps to a new position around the medal. It starts with the awarded medal and is omitted for reduced motion.
 
-Anonymous BEST persists silently in browser local storage. Temporary account and
-leaderboard dialogs use the supplied custom sprites. There are no real accounts,
+BEST is page-only in testing mode. A refreshed account starts at zero even when
+its username matches an earlier session. Same-page login restores only that
+temporary account's score; signed-out runs do not save a BEST. Temporary account
+and leaderboard dialogs use the supplied custom sprites. There are no real accounts,
 powerups, unlocks, extra lives, downloaded graphics or fonts. Existing ignored
 database files remain untouched.
 
@@ -209,8 +213,11 @@ The [iPhone recording](https://www.youtube.com/watch?v=EQAlcVPXtB4) was also che
 at 0:20 and 0:50: its bird occupies roughly 6–7% of the recorded screen height and
 the ground roughly the lower fifth. The portrait adjustment matches those
 proportions with one scale for every supplied sprite; laptop framing is unchanged.
-Mobile Account/fullscreen controls respect the top/side safe areas; Play,
-Leaderboard and ready Back sit close above the ground instead of being clipped.
+Mobile Account/fullscreen controls respect the top/side safe areas. Play and
+Leaderboard sit close above the ground. Ready Back sits at the bottom of the sand,
+clears the Home gesture inset, and stays outside the flight area. It retains the
+same sprite size and disappears on the first flap. Other screens keep their
+original foreground clipping.
 The official score digits also clear the reported top safe area plus an eight-CSS-
 pixel margin, rounded to the existing UI pixel grid. Safe-area-only changes update
 the HUD without recreating the canvas or resetting input timing. Touch
