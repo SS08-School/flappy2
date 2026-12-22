@@ -10,6 +10,10 @@ pixels replace the old sheet's 2x2 pixels, so compensate uniformly for scale.
 Use the supplied character box as a font. Use the narrow Back button marked by
 the green check, excluding the check itself. Ignore the cog. No generated art.
 New UI spacing, button widths and text centering must follow the pixel grid.
+Use the in-mockup fullscreen sprite at the top right on every game screen;
+ignore the loose alternate. Reserve its space when sizing long account names.
+Both account and leaderboard panels include the full white border and two
+distinct dark bottom rows from the 127-row source panel.
 
 ## Account demo
 

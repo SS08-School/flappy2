@@ -15,6 +15,10 @@ function checkButtonBorder(id){
   const art=$(id),pixels=art.getContext('2d').getImageData(2,art.height-3,1,3).data;
   check([...pixels].join(',')==='253,254,253,255,85,48,0,255,83,48,0,255',id+' preserves the white border and both dark bottom rows');
 }
+function checkPanelBorder(){
+  const art=$('pixel-window-art'),pixels=art.getContext('2d').getImageData(Math.floor(art.width/2),art.height-3,1,3).data;
+  check([...pixels].join(',')==='253,254,253,255,85,48,0,255,83,48,0,255','panel preserves the white border and both dark bottom rows');
+}
 function report(error){
   const node=document.createElement('pre');node.id='qa-result';node.style.display='none';
   node.textContent=JSON.stringify({passed:results,error:error?.stack,viewport:[innerWidth,innerHeight],hidden:document.hidden,focus:document.hasFocus(),raf:requestAnimationFrame.toString(),button:[$('account-button').hidden,$('account-button').disabled],opacity:$('game-ui').style.opacity});document.body.append(node);
@@ -22,7 +26,13 @@ function report(error){
 try{
   await until(()=>!$('account-button').hidden&&!$('account-button').disabled,'UI did not load');
   check(!$('rate-button'),'Rate removed');
+  check(!$('fullscreen-button').hidden,'fullscreen sprite is visible on the main menu');
+  check($('fullscreen-button-art').width===13&&$('fullscreen-button-art').height===14,'fullscreen uses the exact in-mockup sprite crop');
+  const audioProbe=new GameAudio();await audioProbe.ready;
+  check(audioProbe.buffers.size===5,'browser decodes all five supplied sounds, including mobile-compatible point WAV');
+  await audioProbe.context.close();
   const displayScale=$('game-frame').getBoundingClientRect().height/384;
+  if(new URLSearchParams(location.search).has('coarse'))check($('game').width===Math.round($('game-frame').getBoundingClientRect().width*Math.min(devicePixelRatio,2)),'touch display uses reduced-density gameplay canvas without changing UI scale');
   check(Math.abs(Number(getComputedStyle($('game-ui')).zoom)-displayScale)<.001,'UI layout scale matches the game without a resampled parent transform');
   check(getComputedStyle($('game-ui')).transform==='none','UI canvases avoid secondary transform filtering');
   check(getComputedStyle($('game')).imageRendering==='crisp-edges','game sprites use crisp fractional scaling');
@@ -31,6 +41,7 @@ try{
   $('account-button').click();
   await until(()=>!$('pixel-window').hidden,'account opens');
   check($('play-controls').hidden,'home controls hidden under account panel');
+  checkPanelBorder();
   const fields=$('pixel-window-art').getContext('2d').getImageData(0,0,$('pixel-window-art').width,$('pixel-window-art').height);
   check(fields.data.some(byte=>byte!==0),'supplied account panel rendered');
   $('account-button').click();check($('pixel-window').hidden,'Account toggles its registration panel closed');
@@ -54,6 +65,7 @@ try{
     check($('account-pass').value==='','password cleared from hidden field');
     const frame=$('game-frame').getBoundingClientRect(),button=$('account-button').getBoundingClientRect();
     check(button.right<=frame.right+1,'username button stays inside frame');
+    check(button.right<=$('fullscreen-button').getBoundingClientRect().left,'long username leaves room for fullscreen');
     $('account-button').click();check(!$('logout-button').hidden,'profile opens after registration');
     if(stage==='longname'){report();}else{
       $('panel-back').click();
@@ -69,10 +81,12 @@ try{
       $('play-button').click();await until(()=>!$('ready-back').hidden&&!$('ready-back').disabled,'second Ready');
       $('game').dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true}));
       check($('ready-back').hidden,'Ready Back disappears on first flap');
+      check(!$('fullscreen-button').hidden,'fullscreen sprite remains visible during a flight');
       await until(()=>!$('play-controls').hidden&&!$('play-button').disabled,'run did not finish');
       $('leaderboard-button').click();
       await until(()=>!$('leaderboard-scroll').hidden&&!$('panel-back').disabled,'leaderboard did not open');
       const scroll=$('leaderboard-scroll');
+      checkPanelBorder();
       const touch=new Event('touchmove',{bubbles:true,cancelable:true});scroll.dispatchEvent(touch);
       check(!touch.defaultPrevented,'leaderboard touch scrolling remains available');
       const outsideTouch=new Event('touchmove',{bubbles:true,cancelable:true});document.body.dispatchEvent(outsideTouch);

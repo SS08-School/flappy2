@@ -14,8 +14,14 @@ const $ = id => document.getElementById(id);
 // queue, including after its surface is recreated by a fullscreen resize.
 const canvas = $('game'), ctx = canvas.getContext('2d', { desynchronized: true }), ui = $('game-ui');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Keep high-density phones from rasterizing a full-screen 3x canvas on every
+// refresh. This changes backing resolution only, never world scale or physics.
+const renderDpr = () => Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 2 : 3);
 let screen = 'home', loaded = false, view, night = false, pageFocused = document.hasFocus?.() ?? true;
 const suspended = () => document.hidden || !pageFocused;
+// Browsers can stop RAF entirely in another tab. Reconcile that elapsed time
+// before accepting input on return; focus loss must never act as a game pause.
+let backgrounded = suspended(), backgroundTimer = null;
 const randomBird = () => ['yellow', 'blue', 'red'][Math.floor(Math.random() * 3)];
 const menuBird = randomBird();
 let runBird = menuBird;
@@ -96,8 +102,8 @@ function paintControls() {
 }
 function resize() {
   const rect = $('game-frame').getBoundingClientRect(), next = viewportLayout(rect.width, rect.height);
-  if (view && view.frameWidth === rect.width && view.frameHeight === rect.height && view.dpr === Math.min(devicePixelRatio || 1, 3)) return;
-  view = { ...next, dpr: Math.min(devicePixelRatio || 1, 3), frameWidth: rect.width, frameHeight: rect.height };
+  if (view && view.frameWidth === rect.width && view.frameHeight === rect.height && view.dpr === renderDpr()) return;
+  view = { ...next, dpr: renderDpr(), frameWidth: rect.width, frameHeight: rect.height };
   canvas.width = Math.round(view.pixelsWide * view.dpr); canvas.height = Math.round(view.pixelsHigh * view.dpr);
   game.resize(view.width, view.height);
   ui.style.width = `${view.width}px`; ui.style.height = `${view.height}px`;
@@ -171,8 +177,8 @@ function flap(inputTime) {
     if (screen === 'ready' || (scene.phase === 'out'&&!scene.destination)) pendingReadyFlap = true;
     return;
   }
-  applyFlap();
   audio.unlock();
+  applyFlap();
 }
 function applyFlap() {
   if (screen === 'ready') {
@@ -185,28 +191,33 @@ function applyFlap() {
 function recoverInputFocus() {
   // A click that restores browser focus can arrive before the focus event.
   if (!document.hidden && !pageFocused) {
-    pageFocused = true; previous = performance.now(); nextFrameAt = previous;
+    updatePageActivity(true);
   }
 }
 function resetFrameTiming() {
+  if(backgrounded)advance(performance.now());
+  backgrounded=suspended();scheduleBackground();
   previous = performance.now(); nextFrameAt = previous + RENDER_INTERVAL;
 }
-function toggleFullscreen(event) {
-  const root=document.documentElement,exiting=Boolean(document.fullscreenElement);
+function toggleFullscreen(event,fromButton=false) {
+  const root=document.documentElement,exiting=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+  const enter=root.requestFullscreen||root.webkitRequestFullscreen,exit=document.exitFullscreen||document.webkitExitFullscreen;
   // Keep the browser's normal F11 behavior when the API is unavailable or a
-  // previous request was rejected. Only an explicit F11 press enters this path.
-  if(nativeFullscreenFallback||(!exiting&&(document.fullscreenEnabled===false||!root.requestFullscreen))||(exiting&&!document.exitFullscreen))return;
+  // previous request was rejected. The sprite is an explicit user gesture too.
+  if((nativeFullscreenFallback&&!fromButton)||(!exiting&&(document.fullscreenEnabled===false||!enter))||(exiting&&!exit))return;
   event.preventDefault();
   if(event.repeat||fullscreenPending)return;
   fullscreenPending=true;
   const failed=()=>{nativeFullscreenFallback=true;};
   try{
-    const request=exiting?document.exitFullscreen():root.requestFullscreen({navigationUI:'hide'});
+    const request=exiting?exit.call(document):enter.call(root,{navigationUI:'hide'});
     Promise.resolve(request).catch(failed).finally(()=>{fullscreenPending=false;});
   }catch{failed();fullscreenPending=false;}
 }
 $('play-button').addEventListener('click', prepareRun);
+$('fullscreen-button').addEventListener('click',event=>toggleFullscreen(event,true));
 document.addEventListener('pointerdown', event => {
+  if(event.target.closest('[data-ui-control="fullscreen"]'))return;
   if(gameUI.modalActive||(game.state!=='playing'&&event.target.closest('[data-ui-control]')))return;
   if (event.button !== 0 || (event.target.closest('button')&&screen!=='ready'&&game.state!=='playing')) return;
   event.preventDefault(); flap(event.timeStamp);
@@ -222,7 +233,7 @@ document.addEventListener('keydown', event => {
 }, { capture: true });
 
 document.addEventListener('visibilitychange', () => {
-  previous = performance.now(); nextFrameAt = previous;
+  updatePageActivity();
 });
 for(const type of ['selectstart','dragstart','contextmenu','dblclick','gesturestart','gesturechange','gestureend','touchmove']){
   document.addEventListener(type,event=>{
@@ -232,20 +243,37 @@ for(const type of ['selectstart','dragstart','contextmenu','dblclick','gesturest
   },{passive:false});
 }
 window.addEventListener('blur', () => {
-  pageFocused=false;previous=performance.now();nextFrameAt=previous;
+  updatePageActivity(false);
 });
 window.addEventListener('focus', () => {
-  if(!pageFocused){pageFocused=true;previous=performance.now();nextFrameAt=previous;}
+  updatePageActivity(true);
 });
-document.addEventListener('fullscreenchange', () => {
-  if(document.fullscreenElement)canvas.focus({preventScroll:true});
+function fullscreenChanged() {
+  const active=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+  $('fullscreen-button').setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+  if(active)canvas.focus({preventScroll:true});
   resize();
   // The fullscreen event may arrive after ResizeObserver, or without a size
   // change at all. Also handle a focus event swallowed by the browser switch.
   if (!document.hidden) pageFocused = document.hasFocus?.() ?? pageFocused;
   resetFrameTiming();
-});
+}
+document.addEventListener('fullscreenchange',fullscreenChanged);
+document.addEventListener('webkitfullscreenchange',fullscreenChanged);
 window.addEventListener('orientationchange', resize);
+
+function scheduleBackground(){
+  if(backgroundTimer!==null){clearTimeout(backgroundTimer);backgroundTimer=null;}
+  if(!backgrounded||(!['playing','falling'].includes(game.state)&&!pendingReadyFlap))return;
+  backgroundTimer=setTimeout(()=>{backgroundTimer=null;advance(performance.now());scheduleBackground();},50);
+}
+function updatePageActivity(focused=pageFocused){
+  // Finish the old interval before changing the activity flag. This also
+  // handles browsers that throttle timers or freeze a background page.
+  advance(performance.now());
+  pageFocused=focused;backgrounded=suspended();scheduleBackground();
+  nextFrameAt=performance.now();
+}
 
 function advanceScene(dt) {
   while (scene.phase !== 'idle' && dt > 0) {
@@ -288,10 +316,18 @@ function renderResults(xOffset, yOffset) {
   ctx.restore();
 }
 function advance(time) {
-  if(suspended()){previous=time;nextFrameAt=time;return;}
-  const elapsed = Math.max(0, (time - previous) / 1000), dt = Math.min(elapsed, .1);
+  const elapsed = Math.max(0, (time - previous) / 1000);
   if (elapsed === 0) return;
   previous = time;
+  if(!backgrounded){advanceStep(Math.min(elapsed,.1),elapsed);return;}
+  let remaining=elapsed;
+  while(remaining>1e-9){
+    const active=['playing','falling'].includes(game.state)||pendingReadyFlap;
+    const step=active?Math.min(remaining,.1):remaining;
+    advanceStep(Math.min(step,.1),step);remaining-=step;
+  }
+}
+function advanceStep(dt,elapsed) {
   advanceScene(elapsed);
   if (scene.phase !== 'hold') readyAge += elapsed;
   if (readyExitAge !== null) readyExitAge += elapsed;
@@ -317,9 +353,9 @@ function frame() {
   // Sample the clock now so the first available frame shows the new flap.
   const time=performance.now();
   requestAnimationFrame(frame);
-  if (suspended()) { previous = time; nextFrameAt = time + RENDER_INTERVAL; return; }
   // Simulation and input timing do not wait for the render limiter.
   advance(time);
+  if (suspended()) { nextFrameAt = time + RENDER_INTERVAL; return; }
   if (time + FRAME_TOLERANCE < nextFrameAt) return;
   // Retain the 240 FPS budget without making tiny clock jitter skip a refresh.
   nextFrameAt += (Math.floor((time - nextFrameAt + FRAME_TOLERANCE) / RENDER_INTERVAL) + 1) * RENDER_INTERVAL;
@@ -342,11 +378,11 @@ function frame() {
     drawPipe(ctx,-pipe.width/2,up?-length:0,pipe.width,length,up);ctx.restore();
   };
   for (const pipe of game.pipes) {
-    const bounds = pipe.level === 3 ? pipeBounds(pipe, ground, pose.pipeOffset)
+    const shape = pipe.level === 3 ? pipePose(pipe,pose.pipeOffset) : null;
+    const bounds = pipe.level === 3 ? pipeBounds(pipe, ground, pose.pipeOffset,shape)
       : { minX: pipe.x + pose.pipeOffset, maxX: pipe.x + pose.pipeOffset + pipe.width };
     if (bounds.maxX < 0 || bounds.minX > width) continue;
     if (pipe.level === 3) {
-      const shape = pipePose(pipe, pose.pipeOffset);
       for (const [post, up] of [[shape.top, true], [shape.bottom, false]]) {
         if(up&&pipe.allowRoofOverlap&&post.angle<0)upperOverlays.push([pipe,post]);
         else drawLevel3Post(pipe,post,up);

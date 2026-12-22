@@ -20,7 +20,7 @@ files['/manifest.webmanifest'] = 'manifest.webmanifest';
 for (const size of [180,192,512]) files[`/assets/app/icon-${size}.png`] = `assets/app/icon-${size}.png`;
 files['/assets/app/favicon-yellow.png'] = 'assets/app/favicon-yellow.png';
 for (const file of Object.values(SOUND_FILES)) files[`/assets/audio/${file}`] = `assets/audio/${file}`;
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.webmanifest': 'application/manifest+json' };
 
 export default async function handleRequest(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');

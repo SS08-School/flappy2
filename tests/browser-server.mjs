@@ -14,11 +14,12 @@ export function createBrowserTestApp() {
     }
     if (path === '/__qa') {
       const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+      const coarse=new URL(req.url,'http://localhost').searchParams.has('coarse');
       res.setHeader('Content-Type', 'text/html');
       // Headless Chrome's virtual-time budget does not advance native RAF. Only
       // this test page uses timer frames; gameplay timing is tested separately.
       res.end(html.replace('<script type="module" src="/game.js"></script>',
-        '<script>document.hasFocus=()=>true;requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16);</script><script type="module" src="/game.js"></script>')
+        `<script>document.hasFocus=()=>true;requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16);${coarse?"const nativeMatchMedia=matchMedia;matchMedia=query=>query==='(pointer: coarse)'?{matches:true}:nativeMatchMedia(query);":""}</script><script type="module" src="/game.js"></script>`)
         .replace('</body>', '<script type="module" src="/__qa.js"></script></body>'));return;
     }
     return handleRequest(req, res);

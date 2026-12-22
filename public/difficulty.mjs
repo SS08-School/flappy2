@@ -237,8 +237,8 @@ function exposeRoofTips(pipes,ground){
     }
   }
 }
-export function pipeBounds(pipe,ground,xOffset=0){
-  const pose=pipePose(pipe,xOffset);let minX=Infinity,maxX=-Infinity;
+export function pipeBounds(pipe,ground,xOffset=0,pose=pipePose(pipe,xOffset)){
+  let minX=Infinity,maxX=-Infinity;
   for(const [post,up] of [[pose.top,true],[pose.bottom,false]]){
     const polygon=clipToGround(postVertices({...pipe,x:pipe.x+xOffset},post,up,pipeShaftLength(pipe,ground,up)),ground);
     for(const point of polygon){minX=Math.min(minX,point[0]);maxX=Math.max(maxX,point[0]);}

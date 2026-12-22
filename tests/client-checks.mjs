@@ -6,7 +6,7 @@ import { LEVEL3_TEST_SCORE, createLevel3Chunk, pipePose, pipeShaftLength, pipeBo
 import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 
 export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
-  const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map();
+  const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map();
   let rect = { width, height }, now = 0, document, focused = true;
   function makeContext() {
     let matrix = [1,0,0,1,0,0]; const stack = [], commands = [];
@@ -56,6 +56,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';}}),
     matchMedia:query=>({matches:query.includes('coarse')?coarsePointer:reducedMotion}), ResizeObserver:class { observe() {} },
     requestAnimationFrame:callback=>frames.push(callback),
+    setTimeout(fn){const id=Symbol();timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
     localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
     Image:class { set src(value) { images.push(value); queueMicrotask(()=>this.onload()); } },
     fetch() { throw new Error('No account or leaderboard APIs may be called'); },
@@ -67,7 +68,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const client=(await readFile(new URL('../public/game.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'');
   const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
-  return {controller,elements,events,stored,images,
+  return {controller,elements,events,stored,images,timers,
     setFullscreen(active){document.fullscreenElement=active?document.documentElement:null;events.get('fullscreenchange')();},
     activeElement:()=>document.activeElement,
     tick(seconds,frameLag=0) { now+=seconds*1000; frames.shift()(now-frameLag*1000); },
@@ -285,7 +286,7 @@ export async function checkInputLatency() {
   mixed.events.get('pointerdown')({button:0,target:{closest:()=>mixed.elements.get('play-button')},preventDefault(){menuPrevented=true;}});
   assert.equal(menuPrevented,false,'menu buttons retain their ordinary click behavior');
   mixed.controller.prepareRun();mixed.controller.flap();
-  const buttonTarget={closest:()=>mixed.elements.get('play-button')};
+  const buttonTarget={closest:selector=>selector.includes('fullscreen')?null:mixed.elements.get('play-button')};
   for(let i=0;i<40;i++){
     const game=mixed.controller.game;game.bird.y=180;game.bird.vy=200;
     if(i%2)mixed.events.get('pointerdown')({button:0,isPrimary:false,pointerType:'touch',target:buttonTarget,preventDefault(){}});
@@ -408,7 +409,7 @@ export async function checkFullscreenInputTiming() {
       // A browser display-mode change can stall callbacks and return focus
       // before dispatching focus. It must not turn into a delayed fall/flap.
       c.elapse(.12);
-      if(mode==='fullscreen')c.focus(false);
+      if(mode==='fullscreen'){c.focus(false);baseline.tick(.1);}
       const dimensions=toggle%2?[480,640]:[1920,1200];
       if(mode==='fullscreen')c.fullscreen(...dimensions,toggle%2?1:2);
       else c.resize(...dimensions); // F11 uses ResizeObserver, not fullscreenchange.
@@ -463,11 +464,11 @@ export async function checkPreciseInputTiming() {
     baseline ||= sample;
     sample.forEach((value,i)=>assert.ok(Math.abs(value-baseline[i])<1e-8,'identical timestamped presses produce identical flight at every FPS'));
   }
-  const paused=await createClient();paused.controller.prepareRun();press(paused);paused.tick(.02);
-  const before=paused.controller.game.elapsed;paused.visibility(true);paused.tick(2);
-  assert.equal(paused.controller.game.elapsed,before,'hidden tabs do not accumulate falling time');
-  paused.visibility(false);press(paused);const resumed=paused.controller.game.bird.y;paused.tick(1/240);
-  assert.ok(Math.abs(paused.controller.game.presentation().birdY-arc(resumed,PHYSICS.flap,1/240))<1e-8,'returning to the tab cannot age a new flap');
+  const background=await createClient();background.controller.prepareRun();press(background);background.tick(.02);
+  const before=background.controller.game.elapsed;background.visibility(true);background.elapse(.02);background.visibility(false);
+  assert.ok(background.controller.game.elapsed>before,'background time advances the run before accepting a new input');
+  press(background);const resumed=background.controller.game.bird.y;background.tick(1/240);
+  assert.ok(Math.abs(background.controller.game.presentation().birdY-arc(resumed,PHYSICS.flap,1/240))<1e-8,'returning to the tab cannot age a new flap');
   const jitter=await createClient();let time=0;
   for(let frame=1;frame<=240;frame++){const next=frame/240+(frame%2?-.0001:.0001);jitter.tick(next-time);time=next;}
   assert.equal(jitter.elements.get('game').context.renderCount,240,'small timestamp jitter does not skip 240 Hz refreshes');
@@ -495,8 +496,8 @@ export async function checkPreciseInputTiming() {
     if(recovery==='tab')c.visibility(true);
     if(recovery==='window')c.focus(false);
     if(recovery!=='active'){
-      c.tick(2);
-      assert.deepEqual({y:game.bird.y,vy:game.bird.vy,distance:game.distance},frozen,'leaving a tab or window suspends gameplay');
+      c.tick(.02);
+      assert.ok(game.distance>frozen.distance,'leaving a tab or window keeps gameplay moving');
       if(recovery==='tab')c.visibility(false);else c.focus(true);
     }
     c.elapse(.001);
@@ -511,7 +512,7 @@ export async function checkPreciseInputTiming() {
   }
   for(const input of ['pointer','keyboard']){
     const c=await createClient();c.controller.prepareRun();c.controller.flap();c.tick(.02);
-    c.focus(false);c.tick(2);c.elapse(.001);
+    c.focus(false);c.tick(.02);c.elapse(.001);
     if(input==='pointer')c.events.get('pointerdown')({button:0,target,preventDefault(){}});else press(c);
     assert.equal(c.controller.game.bird.vy,PHYSICS.flap,'a real press restores focus even when the browser delivers focus afterward');
     c.tick(1/240);assert.equal(c.controller.game.state,'playing');
@@ -531,4 +532,36 @@ export async function checkPreciseInputTiming() {
     assert.equal(c.controller.game.bird.vy,PHYSICS.flap,'windowed pointer input still flaps immediately');
   }
   return 'Precise input: timestamps, focus-event races, queued ready taps and windowed desktop/mobile play pass without adding flap delay or requesting fullscreen.';
+}
+
+export async function checkBackgroundPlay(){
+  for(const mode of ['tab','window'])for(const callbacks of [true,false]){
+    const c=await createClient();c.controller.prepareRun();c.controller.flap();c.tick(.02);
+    const game=c.controller.game,before=game.elapsed;
+    if(mode==='tab')c.visibility(true);else c.focus(false);
+    assert.equal(c.timers.size,1,'unfocused active flights schedule a background simulation tick');
+    if(callbacks){
+      c.elapse(.2);const [id,timer]=c.timers.entries().next().value;c.timers.delete(id);timer();
+      assert.ok(game.elapsed>before,'background timer advances physics without RAF');
+    }
+    c.elapse(10);
+    if(mode==='tab')c.visibility(false);else c.focus(true);
+    assert.equal(game.state,'over','returning from a frozen or throttled page resolves the missed flight, never pauses it');
+    c.controller.flap();assert.equal(game.state,'over','a return click cannot rescue a bird that already crashed while away');
+    assert.equal(c.timers.size,0,'background timer stops once the run is over or focus returns');
+  }
+}
+
+export async function checkFullscreenButton(){
+  let enters=0,exits=0;
+  const c=await createClient({coarsePointer:true,fullscreenRequest:options=>{assert.equal(options.navigationUI,'hide');enters++;return Promise.resolve();},fullscreenExit:()=>{exits++;return Promise.resolve();}});
+  c.controller.prepareRun();c.controller.flap();
+  const button=c.elements.get('fullscreen-button'),before={...c.controller.game.bird};
+  c.events.get('pointerdown')({button:0,target:{closest:selector=>selector==='[data-ui-control="fullscreen"]'?button:null},preventDefault(){throw Error('Fullscreen pointer must not be consumed as a flap');}});
+  button.events.click({preventDefault(){}});await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(enters,1);assert.deepEqual(c.controller.game.bird,before,'fullscreen button never flaps during a flight');
+  c.setFullscreen(true);button.events.click({preventDefault(){}});assert.equal(exits,1,'same permanent button exits fullscreen');
+  const phone=await createClient({coarsePointer:true,dpr:3,width:390,height:844});
+  assert.equal(phone.elements.get('game').width,Math.round(390*2),'phone backing canvas caps density at 2x to reduce fill work');
+  assert.equal(phone.controller.game.height,384,'mobile performance adjustment never changes world geometry');
 }

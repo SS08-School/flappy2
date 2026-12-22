@@ -16,7 +16,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   const fieldGeometry=()=>{const x=width<130?60:Math.max(73,Math.floor(width*.52));return{x,width:width-x-5};};
   function buttonArt(){
     if(!ready)return;
-    const label=model.current?.username??'ACCOUNT',maxWidth=Math.floor(worldWidth/2)-8,key=`${label}:${maxWidth}`;
+    const label=model.current?.username??'ACCOUNT',maxWidth=Math.floor((worldWidth-50)/2),key=`${label}:${maxWidth}`;
     if(key!==buttonKey){
       buttonKey=key;paintButton(el('account-button-art'),'account',label,maxWidth);
       el('account-button').setAttribute('aria-label',model.current?`Account: ${model.current.username}`:'Account');
@@ -24,14 +24,14 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
     // Native bitmap sizes never change with home/ready/flight/fade states.
     // Reassigning canvas.width/height recreates their backing surfaces.
     if(!staticButtonsPainted){
-      for(const [id,name] of [['ready-back','back'],['panel-back','back'],['login-button','login'],['register-button','register'],['logout-button','logout']])paintButton(el(id+'-art'),name);
+      for(const [id,name] of [['ready-back','back'],['panel-back','back'],['login-button','login'],['register-button','register'],['logout-button','logout'],['fullscreen-button','fullscreen']])paintButton(el(id+'-art'),name);
       staticButtonsPainted=true;
     }
   }
   function layout(nextWidth=worldWidth,nextGround=ground){
     worldWidth=nextWidth;ground=nextGround;
     width=Math.min(178,Math.floor(worldWidth/2)-8);
-    const tallName=model.current&&textWidth(model.current.username)>Math.floor(worldWidth/2)-20;
+    const tallName=model.current&&textWidth(model.current.username)>Math.floor((worldWidth-50)/2)-12;
     const y=kind==='leaderboard'?(tallName?26:20):48;
     height=kind==='leaderboard'?146-y:92;
     place(panel,Math.floor((worldWidth/2-width)/2),y,width,height);
@@ -168,6 +168,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
       currentScreen=screen;
       const signature=`${loaded}:${screen}:${transition}:${kind}:${model.current?.username}`;
       if(signature===lastSync)return;lastSync=signature;
+      el('fullscreen-button').hidden=!loaded;
       el('account-button').hidden=!loaded||screen!=='home';el('account-button').disabled=transition||busy||success;
       el('ready-back').hidden=!loaded||screen!=='ready';el('ready-back').disabled=transition;
       el('panel-back').disabled=transition||busy;

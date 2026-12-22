@@ -1,5 +1,6 @@
-// The user's supplied recordings are kept unchanged. Offsets skip leading silence.
-export const SOUND_FILES = { wing: 'wing.mp3', point: 'Flappy_Bird_Point_Sound.ogg', hit: 'hit.mp3', die: 'die.mp3', swoosh: 'swooshing.mp3' };
+// Original recordings are retained. Point uses a PCM copy for mobile decoding.
+// Offsets skip the same leading silence in the supplied recordings.
+export const SOUND_FILES = { wing: 'wing.mp3', point: 'point.wav', hit: 'hit.mp3', die: 'die.mp3', swoosh: 'swooshing.mp3' };
 const OFFSETS = { wing: .015, point: .12, hit: .035, die: 0, swoosh: .025 };
 export const DEATH_SOUND_DELAY = .2;
 
@@ -17,7 +18,8 @@ export class GameAudio {
   }
   unlock() {
     this.enabled = true;
-    if (this.context?.state === 'suspended') this.context.resume().catch(() => {});
+    // iOS can report "interrupted" after switching apps or display modes.
+    if (this.context && ['suspended','interrupted'].includes(this.context.state)) this.context.resume().catch(() => {});
   }
   play(name, delay = 0) {
     const buffer = this.buffers.get(name);

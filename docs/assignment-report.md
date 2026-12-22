@@ -69,6 +69,17 @@ edges. Real-device and deployed manual verification remain pending.
 
 ## Three prompts that worked
 
+Local verification on December 21, 2026 for the fullscreen/mobile pass: all 51
+automated checks passed. Isolated Chrome checks passed at desktop, portrait and
+landscape sizes, including a simulated coarse-pointer 3x-density display. These
+checked the in-mockup fullscreen crop, persistent control, long-name clearance,
+account/leaderboard white border plus both dark rows, and decoding all five
+recordings with the PCM point copy. Background tests cover both timer ticks and
+fully suspended callbacks, resolving elapsed flight time before returning input.
+Rendering skips hidden pages, caps touch backing density at 2x and reuses pipe
+poses. Actual phone audio, smoothness and browser fullscreen UI require device
+verification; the automated checks do not establish those manual outcomes.
+
 1. “make the site work where the game covers the whole screen, no scrolling,
    no outside of game buttons” with the supplied official sprite sheet.
    Result: the existing game uses one fitted game frame and sprite-based UI.

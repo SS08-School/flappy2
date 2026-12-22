@@ -135,7 +135,7 @@ export async function checkServer() {
     for (const file of Object.values(SOUND_FILES)) {
       const sound = await fetch(base + '/assets/audio/' + file);
       assert.equal(sound.status, 200);
-      assert.equal(sound.headers.get('content-type'), file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg');
+      assert.equal(sound.headers.get('content-type'), file.endsWith('.wav') ? 'audio/wav' : file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg');
       assert.deepEqual(Buffer.from(await sound.arrayBuffer()), await readFile(new URL('../public/assets/audio/' + file, import.meta.url)));
     }
     for (const file of ['audio.mjs','medal-presentation.mjs','difficulty.mjs','level3-chunks.mjs','pipe-safety.mjs']) assert.equal((await fetch(base + '/' + file)).status, 200);

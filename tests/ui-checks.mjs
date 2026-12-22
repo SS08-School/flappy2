@@ -34,7 +34,7 @@ export async function checkMenuWork(){
   for(let cycle=0;cycle<20;cycle++)for(const screen of ['home','ready','playing','hit','over','home']){
     f.app.sync({loaded:true,screen,busy:true});f.app.sync({loaded:true,screen,busy:false});f.app.close();
   }
-  assert.equal(initial,6);assert.equal(f.stats().paints,initial,'twenty menu/run cycles reuse all existing button bitmaps');
+  assert.equal(initial,7);assert.equal(f.stats().paints,initial,'twenty menu/run cycles reuse all existing button bitmaps');
   assert.equal(f.stats().focuses,0,'closing an already closed panel causes no focus/layout work');
   f.app.resize(288,336);assert.equal(f.stats().paints,initial,'same-size layout reuses button art');
   f.app.openLeaderboard();const ranks=f.stats().ranks;

@@ -27,7 +27,15 @@ so the supplied glyphs work over brown fields. Highlighted usernames use the
 mockup's exact yellow (RGB 255, 228, 0). No AI-generated artwork, external fonts
 or downloaded UI graphics are used. The cog and green checkmark are omitted.
 
+The fullscreen button uses the in-mockup rectangle (565, 260, 13, 14) from the
+updated supplied sheet, not its loose alternate version. Panel crops include
+all 127 source rows, preserving the white border and both dark bottom rows.
+
 The user supplied `wing.mp3`, `hit.mp3`, `die.mp3`, `swooshing.mp3` and `Flappy_Bird_Point_Sound.ogg` in `data/sound effects/`. They are copied byte-for-byte to `public/assets/audio/`. No sound was downloaded from another game project or generated. The reference recording is used for timing analysis only and is not shipped.
+
+`point.wav` is a 48 kHz, stereo, 16-bit PCM conversion of that same supplied Ogg
+recording for mobile compatibility, retaining its full timing and sound. The
+original Ogg remains in the repository unchanged.
 
 The reference video's recording overlays and watermarks are not part of the game and are not reproduced. The leaderboard button opens the temporary in-game weekly board without opening an external service.
 

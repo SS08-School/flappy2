@@ -1,12 +1,14 @@
 // All coordinates are true 1x1 pixels in the user's modified sheet.
 // UI canvases display these at 2 world pixels per source pixel, uniformly.
 export const UI_SPRITES = {
-  panel: [663, 11, 136, 126], back: [762, 215, 34, 14],
+  panel: [663, 11, 136, 127], back: [762, 215, 34, 14],
   account: [756, 247, 47, 14], login: [762, 263, 35, 14],
   register: [755, 279, 49, 14], logout: [343, 398, 43, 14],
   platinum: [801, 68, 11, 11], gold: [801, 80, 11, 11],
   silver: [801, 92, 11, 11], bronze: [801, 104, 11, 11],
   scroll: [802, 24, 4, 39], field: [662, 356, 57, 8],
+  // Use the version inside the leaderboard mockup, not the loose variation.
+  fullscreen: [565, 260, 13, 14],
 };
 const LETTERS = [[439,4],[444,4],[449,3],[453,4],[458,3],[462,3],[466,4],[471,4],[476,1],[478,4],[483,4],[488,3],[492,5],[498,4],[503,4],[508,4],[513,4],[518,4],[523,4],[528,3],[532,4],[537,5],[543,5],[549,4],[554,3],[558,4]];
 const NUMBERS = [[481,4],[440,2],[443,4],[448,4],[453,3],[457,3],[461,4],[466,4],[471,4],[476,4]];

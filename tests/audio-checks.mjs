@@ -25,6 +25,8 @@ export async function checkAudio() {
   assert.equal(sources[0].startAt, 12); assert.ok(sources[0].offset < .02);
   audio.play('point'); assert.equal(sources.at(-1).offset, .12, 'skip point recording padding');
   audio.play('die', DEATH_SOUND_DELAY); assert.equal(sources.at(-1).startAt, 12.2);
+  context.state='interrupted';audio.unlock();assert.equal(context.resumes,2,'interrupted mobile audio resumes on the next gesture');
+  assert.equal(SOUND_FILES.point,'point.wav','point uses a mobile-compatible PCM recording instead of requiring Ogg support');
   sources[0].onended(); audio.stop();
   assert.ok(sources.slice(1).every(s => s.stopped), 'replay cancels delayed and active sounds');
   const unavailable = new GameAudio({ createContext() { throw new Error('unsupported'); } });
