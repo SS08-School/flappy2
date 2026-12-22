@@ -8,6 +8,7 @@ import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
   const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map();
   let rect = { width, height }, now = 0, document, focused = true;
+  const selection={rangeCount:0,removeAllRanges(){this.rangeCount=0;}};
   function makeContext() {
     let matrix = [1,0,0,1,0,0]; const stack = [], commands = [];
     return {
@@ -32,8 +33,9 @@ export async function createClient({ reducedMotion = true, width = 480, height =
       tagName:tag.toUpperCase(), hidden:/(?:^|\s)hidden(?:\s|$)/.test(attrs), events:{}, dataset:{},
       style:{ setProperty(key,value) { this[key]=value; } },
       addEventListener(type,fn) { this.events[type]=fn; },
-      getContext(type,options) { this.contextOptions ||= options; return this.context ||= makeContext(); }, getBoundingClientRect:()=>rect,
+      getContext(type,options) { this.contextOptions ||= options; return this.context ||= makeContext(); }, getBoundingClientRect:()=>({left:0,top:0,right:rect.width,bottom:rect.height,...rect}),
       focus() { document.activeElement=this; }, setAttribute() {},
+      click(){this.events.click?.({preventDefault(){}});},
     };
     for (const [,key,value] of attrs.matchAll(/data-([\w-]+)="([^"]+)"/g)) element.dataset[key]=value;
     elements.set(id || `anonymous-${elements.size}`,element);
@@ -42,6 +44,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     documentElement:{requestFullscreen:fullscreenRequest},
     exitFullscreen:fullscreenExit, fullscreenEnabled, fullscreenElement:null,
     hasFocus:()=>focused,
+    getSelection:()=>selection,
     activeElement:elements.get('game'), getElementById:id=>elements.get(id)||null,
     addEventListener(type,fn) { events.set(type,fn); },
     querySelectorAll:()=>[...elements.values()].filter(e=>e.dataset.sprite),
@@ -68,7 +71,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const client=(await readFile(new URL('../public/game.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'');
   const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
-  return {controller,elements,events,stored,images,timers,
+  return {controller,elements,events,stored,images,timers,selection,
     setFullscreen(active){document.fullscreenElement=active?document.documentElement:null;events.get('fullscreenchange')();},
     activeElement:()=>document.activeElement,
     tick(seconds,frameLag=0) { now+=seconds*1000; frames.shift()(now-frameLag*1000); },
@@ -564,4 +567,36 @@ export async function checkFullscreenButton(){
   const phone=await createClient({coarsePointer:true,dpr:3,width:390,height:844});
   assert.equal(phone.elements.get('game').width,Math.round(390*2),'phone backing canvas caps density at 2x to reduce fill work');
   assert.equal(phone.controller.game.height,384,'mobile performance adjustment never changes world geometry');
+}
+
+export async function checkMobileSelection(){
+  let fullscreen=0;
+  const c=await createClient({fullscreenRequest:()=>{fullscreen++;return Promise.resolve();}});
+  const target={closest:()=>null};
+  const touch=(type,target,x=100,id=1)=>{
+    let prevented=false;
+    c.events.get(type)({target,changedTouches:[{identifier:id,clientX:x,clientY:100}],preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  c.selection.rangeCount=1;c.events.get('selectionchange')();
+  assert.equal(c.selection.rangeCount,0,'stray document selections are removed');
+  assert.equal(touch('touchstart',target),true,'game long-press defaults are canceled at touchstart');
+  c.controller.prepareRun();
+  c.events.get('pointerdown')({button:0,target,preventDefault(){}});
+  assert.equal(c.controller.game.bird.vy,PHYSICS.flap,'touch guards never delay pointerdown flaps');
+  const button=c.elements.get('fullscreen-button'),buttonTarget={closest:s=>s==='button'||s==='[data-ui-control="fullscreen"]'?button:null};
+  c.controller.game.bird.vy=200;
+  c.events.get('pointerdown')({button:0,target:buttonTarget,preventDefault(){}});
+  assert.equal(touch('touchstart',buttonTarget),true);
+  assert.equal(touch('touchend',buttonTarget),true);
+  assert.equal(fullscreen,1,'blocked native touch click is replaced by exactly one fullscreen action on release');
+  assert.equal(c.controller.game.bird.vy,200,'touching the fullscreen control never also flaps');
+  touch('touchstart',buttonTarget);touch('touchend',buttonTarget,150);
+  assert.equal(fullscreen,1,'dragging off a control cancels its touch activation');
+  touch('touchstart',buttonTarget);c.events.get('touchcancel')();touch('touchend',buttonTarget);
+  assert.equal(fullscreen,1,'canceled gestures never activate controls');
+  const input=c.elements.get('account-user');input.closest=s=>s==='.pixel-input'?input:null;input.focus();
+  c.selection.rangeCount=1;c.events.get('selectionchange')();
+  assert.equal(c.selection.rangeCount,1,'account caret and keyboard selection remain native');
+  assert.equal(touch('touchstart',input),false,'account fields can still focus the mobile keyboard');
 }

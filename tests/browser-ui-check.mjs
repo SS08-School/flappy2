@@ -11,6 +11,11 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label){for(let i=0;i<150;i++){if(fn())return;await wait(50);}throw new Error(label);}
 function check(value,label){if(!value)throw new Error(label);results.push(label);}
 function fill(id,value){$(id).value=value;$(id).dispatchEvent(new Event('input',{bubbles:true}));}
+function touchControl(type,node,x,y){
+  const event=new Event(type,{bubbles:true,cancelable:true});
+  Object.defineProperty(event,'changedTouches',{value:[{identifier:1,clientX:x,clientY:y}]});
+  node.dispatchEvent(event);return event;
+}
 function checkButtonBorder(id){
   const art=$(id),pixels=art.getContext('2d').getImageData(2,art.height-3,1,3).data;
   check([...pixels].join(',')==='253,254,253,255,85,48,0,255,83,48,0,255',id+' preserves the white border and both dark bottom rows');
@@ -38,9 +43,14 @@ try{
   check(getComputedStyle($('game')).imageRendering==='crisp-edges','game sprites use crisp fractional scaling');
   for(const id of ['ready-back-art','panel-back-art','account-button-art','login-button-art','register-button-art','logout-button-art'])checkButtonBorder(id);
   const params=new URLSearchParams(location.search),stage=params.get('stage');
-  $('account-button').click();
+  const selection=document.getSelection(),range=document.createRange();range.selectNodeContents(document.body);selection.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));check(selection.rangeCount===0,'stray page selection clears outside account fields');
+  const accountBounds=$('account-button').getBoundingClientRect(),touchX=accountBounds.left+5,touchY=accountBounds.top+5;
+  check(touchControl('touchstart',$('account-button'),touchX,touchY).defaultPrevented,'long press on a sprite button cancels native selection');
+  touchControl('touchend',$('account-button'),touchX,touchY);
   await until(()=>!$('pixel-window').hidden,'account opens');
   check($('play-controls').hidden,'home controls hidden under account panel');
+  check(!touchControl('touchstart',$('account-user'),touchX,touchY).defaultPrevented,'account inputs retain native keyboard focus');
   checkPanelBorder();
   const fields=$('pixel-window-art').getContext('2d').getImageData(0,0,$('pixel-window-art').width,$('pixel-window-art').height);
   check(fields.data.some(byte=>byte!==0),'supplied account panel rendered');
@@ -86,6 +96,7 @@ try{
       $('leaderboard-button').click();
       await until(()=>!$('leaderboard-scroll').hidden&&!$('panel-back').disabled,'leaderboard did not open');
       const scroll=$('leaderboard-scroll');
+      check(!touchControl('touchstart',scroll,10,10).defaultPrevented,'leaderboard keeps native touch scrolling at touchstart');
       checkPanelBorder();
       const touch=new Event('touchmove',{bubbles:true,cancelable:true});scroll.dispatchEvent(touch);
       check(!touch.defaultPrevented,'leaderboard touch scrolling remains available');

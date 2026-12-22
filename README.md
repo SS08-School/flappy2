@@ -106,6 +106,12 @@ The supplied point recording has a PCM WAV runtime copy so mobile playback does 
 
 A visible physical press restores the game’s focus state even if the browser sends its focus event later. Ready-screen taps during the transition are retained and applied when the fade finishes. Flap impulses still apply inside the input handler at the event timestamp, independent of render rate.
 
+Game surfaces and sprite controls cancel native long-press gestures at touchstart
+in addition to the CSS selection/callout rules. Touch controls receive one action
+on release; flap input still uses immediate pointerdown. Stray document selections
+are cleared. Account fields retain native keyboard/caret editing, and the weekly
+board retains native touch scrolling.
+
 ## Reference measurements
 
 The game uses the same **384-native-pixel-high gameplay world** and ground at y=336 on every device. Only horizontal camera framing and a single uniform display scale change. The frame is capped at **16:10 in either orientation**, with centered bars when a display is wider or taller. Phones support both portrait and landscape; rotation refits the screen without pausing, restarting, moving the bird vertically, or refitting pipe geometry. Visible world width ranges from 240 to 614.4 native pixels. The **288 × 384** reference still defines all sprite and UI measurements; artwork is never stretched along one axis.
