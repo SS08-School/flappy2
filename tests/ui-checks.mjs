@@ -101,3 +101,33 @@ export async function checkAccountNavigation(){
   assert.equal(registration.app.modalActive,false,'logout cannot leave a stale leaderboard return');
   return 'Account navigation: toggles, immediate leaderboard return, preserved scroll, success return and reset/logout history passed.';
 }
+
+export async function checkLeaderboardDrag(){
+  for(const zoom of [1,2,3.25]){
+    const f=await fixture();f.app.openLeaderboard();
+    const track=f.el('leaderboard-track'),scroll=f.el('leaderboard-scroll'),captures=[];
+    const scale=2*zoom,viewport=parseFloat(track.style.height)/2,travel=(viewport-16)*scale;
+    track.getBoundingClientRect=()=>({left:40,top:80,width:5*scale,height:viewport*scale});
+    track.setPointerCapture=id=>captures.push(id);
+    const pointer=(type,id,y,x=3,button=0)=>track.events[type]({pointerId:id,clientX:40+x*scale,clientY:80+y*scale,button,preventDefault(){}});
+    pointer('pointerdown',1,viewport-2);pointer('pointermove',1,40);
+    assert.equal(scroll.scrollTop,0,'empty-track taps and moves do not scroll');
+    assert.deepEqual(captures,[],'empty track never captures a pointer');
+    pointer('pointerdown',1,8,.25);
+    assert.deepEqual(captures,[],'blank margin beside the thumb is not draggable');
+    pointer('pointerdown',1,8);
+    assert.deepEqual(captures,[1]);assert.equal(scroll.scrollTop,0,'grabbing the thumb never jumps the list');
+    const range=scroll.scrollHeight-scroll.clientHeight,start=80+8*scale;
+    track.events.pointermove({pointerId:2,clientY:start+travel/2});
+    assert.equal(scroll.scrollTop,0,'another finger cannot move the grabbed thumb');
+    track.events.pointerup({pointerId:2});
+    track.events.pointermove({pointerId:1,clientY:start+travel/2});
+    assert.equal(scroll.scrollTop,range/2,'drag distance matches the visible thumb travel at every display scale');
+    track.events.pointermove({pointerId:1,clientY:start+travel*2});assert.equal(scroll.scrollTop,range,'drag clamps at bottom');
+    track.events.pointermove({pointerId:1,clientY:start-travel});assert.equal(scroll.scrollTop,0,'drag clamps at top');
+    track.events.pointercancel({pointerId:1});
+    track.events.pointermove({pointerId:1,clientY:start+travel/2});assert.equal(scroll.scrollTop,0,'cancel ends the drag');
+    pointer('pointerdown',3,8);f.app.close();
+    track.events.pointermove({pointerId:3,clientY:start+travel});assert.equal(scroll.scrollTop,0,'closing the panel cancels an active drag');
+  }
+}

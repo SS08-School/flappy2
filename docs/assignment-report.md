@@ -84,6 +84,12 @@ UI flows passed: they cover selection cancellation, one button action per touch
 release, drag/cancel handling, immediate flaps, account editing and native board
 scrolling. Native long-press UI on actual phones remains a manual check.
 
+The scrollbar follow-up passed six targeted model/UI/server checks and isolated
+portrait/desktop browser flows. Empty-track taps leave the list unchanged; only
+the visible thumb starts a pointer-specific, clamped drag. Pixel checks confirm
+the shortened thumb retains its original raised top center and bottom tip.
+Native swiping on the user's actual phone remains a manual verification item.
+
 ## Three prompts that worked
 
 1. “make the site work where the game covers the whole screen, no scrolling,

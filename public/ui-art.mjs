@@ -72,6 +72,14 @@ export function drawUI(ctx, name, x, y, width, height) {
     // The mockup field includes example text. Repeat its blank brown end pixel.
     ctx.drawImage(sheet,sx+w-1,sy,1,1,Math.round(x),Math.round(y),width??w,height??h);return;
   }
+  if(name==='scroll'){
+    // Shorten only the body. Resampling all 39 rows drops the single-row tips.
+    const dx=Math.round(x),dy=Math.round(y),dw=width??w,dh=Math.max(3,Math.round(height??h));
+    ctx.drawImage(sheet,sx,sy,w,1,dx,dy,dw,1);
+    ctx.drawImage(sheet,sx,sy+1,w,h-2,dx,dy+1,dw,dh-2);
+    ctx.drawImage(sheet,sx,sy+h-1,w,1,dx,dy+dh-1,dw,1);
+    return;
+  }
   ctx.drawImage(sheet,sx,sy,w,h,Math.round(x),Math.round(y),width ?? w,height ?? h);
 }
 // Extend only the flat fill and borders; pixel corners remain their native size.

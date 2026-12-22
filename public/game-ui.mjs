@@ -10,10 +10,15 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   let kind=null,width=134,height=92,worldWidth=288,ground=336,ready=false;
   let message='',busy=false,success=false,closeTimer=null,generation=0,lastSecond=-1,lastBlink=-1,lastSync='',currentScreen='home';
   let buttonKey='',staticButtonsPainted=false,boardWeek=null;
-  let returnBoardScroll=null;
+  let returnBoardScroll=null,drag=null;
   const place=(element,x,y,w,h)=>{Object.assign(element.style,{left:`${x*2}px`,top:`${y*2}px`});if(w!==undefined)element.style.width=`${w*2}px`;if(h!==undefined)element.style.height=`${h*2}px`;};
   const clearFields=()=>{for(const input of fields){input.value='';input.disabled=false;}};
   const fieldGeometry=()=>{const x=width<130?60:Math.max(73,Math.floor(width*.52));return{x,width:width-x-5};};
+  const scrollbarGeometry=()=>{
+    const range=Math.max(0,scroll.scrollHeight-scroll.clientHeight),viewport=height-28,travel=viewport-16;
+    const progress=range>0?Math.max(0,Math.min(1,scroll.scrollTop/range)):0;
+    return {range,viewport,travel,top:1+Math.round(progress*travel),height:14};
+  };
   function buttonArt(){
     if(!ready)return;
     const label=model.current?.username??'ACCOUNT',maxWidth=Math.floor((worldWidth-50)/2),key=`${label}:${maxWidth}`;
@@ -29,6 +34,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
     }
   }
   function layout(nextWidth=worldWidth,nextGround=ground){
+    drag=null;
     worldWidth=nextWidth;ground=nextGround;
     width=Math.min(178,Math.floor(worldWidth/2)-8);
     const tallName=model.current&&textWidth(model.current.username)>Math.floor((worldWidth-50)/2)-12;
@@ -58,6 +64,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
     layout();onChange();
   }
   function close(){
+    drag=null;
     returnBoardScroll=null;
     if(!kind)return;
     generation++;clearTimeout(closeTimer);kind=null;panel.hidden=true;busy=false;success=false;
@@ -106,8 +113,8 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
       if(user.top1>0)drawUI(ctx,'platinum',width-18,60);
     }else if(kind==='leaderboard'){
       drawText(ctx,countdown(model.endsAt,Date.now()),width/2,height-9,{align:'center'});
-      const range=scroll.scrollHeight-scroll.clientHeight,progress=range>0?scroll.scrollTop/range:0;
-      drawUI(ctx,'scroll',width-6,17+Math.round(progress*(height-44)),4,14);
+      const thumb=scrollbarGeometry();
+      drawUI(ctx,'scroll',width-6,16+thumb.top,4,thumb.height);
     }
   }
   function paintRows(){
@@ -150,17 +157,21 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   form.addEventListener('submit',event=>{event.preventDefault();return submit('register');});
   fields.forEach(input=>{for(const event of ['input','focus','blur','keyup','click','select'])input.addEventListener(event,()=>{if(!success)message='';paint();});});
   scroll.addEventListener('scroll',paint,{passive:true});
-  let drag=null;
   track.addEventListener('pointerdown',event=>{
-    event.preventDefault();track.setPointerCapture(event.pointerId);
-    const bounds=track.getBoundingClientRect(),range=scroll.scrollHeight-scroll.clientHeight;
-    const viewport=height-28,travel=bounds.height*(viewport-16)/viewport,thumbHeight=bounds.height*14/viewport;
-    const y=event.clientY-bounds.top,thumbTop=bounds.height/viewport+scroll.scrollTop/range*travel;
-    if(y<thumbTop||y>thumbTop+thumbHeight)scroll.scrollTop=Math.max(0,Math.min(1,(y-thumbHeight/2)/travel))*range;
-    drag={y:event.clientY,top:scroll.scrollTop,travel,range};
+    if(event.button!==0||drag||kind!=='leaderboard')return;
+    event.preventDefault();
+    const thumb=scrollbarGeometry(),bounds=track.getBoundingClientRect();
+    if(thumb.range<=0||thumb.travel<=0||bounds.height<=0)return;
+    const scale=bounds.height/thumb.viewport,y=(event.clientY-bounds.top)/scale,x=(event.clientX-bounds.left)/scale;
+    // Empty-track taps do nothing. Only grabbing the visible thumb starts drag.
+    if(x<1||x>=5||y<thumb.top||y>=thumb.top+thumb.height)return;
+    drag={id:event.pointerId,y:event.clientY,top:scroll.scrollTop,travel:thumb.travel*scale,range:thumb.range};
+    track.setPointerCapture(event.pointerId);
   });
-  track.addEventListener('pointermove',event=>{if(drag)scroll.scrollTop=drag.top+(event.clientY-drag.y)/drag.travel*drag.range;});
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])track.addEventListener(name,()=>{drag=null;});
+  track.addEventListener('pointermove',event=>{
+    if(drag&&event.pointerId===drag.id)scroll.scrollTop=Math.max(0,Math.min(drag.range,drag.top+(event.clientY-drag.y)/drag.travel*drag.range));
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])track.addEventListener(name,event=>{if(event.pointerId===drag?.id)drag=null;});
   return {
     model,close,openLeaderboard:()=>{returnBoardScroll=null;open('leaderboard');},get modalActive(){return Boolean(kind);},
     load(){ready=true;layout();},resize:layout,

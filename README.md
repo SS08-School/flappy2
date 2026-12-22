@@ -112,6 +112,11 @@ on release; flap input still uses immediate pointerdown. Stray document selectio
 are cleared. Account fields retain native keyboard/caret editing, and the weekly
 board retains native touch scrolling.
 
+The leaderboard's empty scrollbar track ignores taps. Only grabbing its visible
+thumb starts a drag; list swipes and mouse-wheel scrolling remain native. The
+short thumb preserves the supplied top and bottom pixel tips at full height,
+with only its middle shortened.
+
 ## Reference measurements
 
 The game uses the same **384-native-pixel-high gameplay world** and ground at y=336 on every device. Only horizontal camera framing and a single uniform display scale change. The frame is capped at **16:10 in either orientation**, with centered bars when a display is wider or taller. Phones support both portrait and landscape; rotation refits the screen without pausing, restarting, moving the bird vertically, or refitting pipe geometry. Visible world width ranges from 240 to 614.4 native pixels. The **288 × 384** reference still defines all sprite and UI measurements; artwork is never stretched along one axis.

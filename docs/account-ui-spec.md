@@ -57,6 +57,9 @@ distinct dark bottom rows from the 127-row source panel.
   not a timezone-dependent device-local reset.
 - Smooth vertical scrolling, supplied scrollbar art, reset scroll to top every
   time the board opens. Panels may widen moderately for widescreen.
+- Scroll by swiping/wheeling the list or dragging the visible thumb only. Taps
+  elsewhere on the right track do not jump or start dragging. Preserve the
+  original one-row tips when shortening the thumb; shorten its body only.
 - Leaderboard opening can use Play's swoosh. Back may use the existing fade and
   swoosh. Account success/logout sounds follow the rule above.
 

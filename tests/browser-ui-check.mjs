@@ -98,6 +98,15 @@ try{
       const scroll=$('leaderboard-scroll');
       check(!touchControl('touchstart',scroll,10,10).defaultPrevented,'leaderboard keeps native touch scrolling at touchstart');
       checkPanelBorder();
+      const panelArt=$('pixel-window-art'),panelContext=panelArt.getContext('2d'),thumbX=panelArt.width-6;
+      const cap=[...panelContext.getImageData(thumbX,17,4,1).data];
+      check(cap.slice(4,12).join(',')==='244,152,87,255,244,152,87,255','short scrollbar keeps its original raised center pixels at the top');
+      check(cap.slice(0,4).join(',')==='232,97,1,255'&&cap.slice(12).join(',')==='232,97,1,255','scrollbar top corners retain their original inset');
+      check([...panelContext.getImageData(thumbX+1,30,1,1).data].join(',')==='244,152,87,255','short scrollbar also preserves its bottom tip');
+      const track=$('leaderboard-track'),trackBounds=track.getBoundingClientRect();
+      track.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,button:0,bubbles:true,cancelable:true,clientX:trackBounds.left+trackBounds.width/2,clientY:trackBounds.bottom-2}));
+      track.dispatchEvent(new PointerEvent('pointermove',{pointerId:7,bubbles:true,clientY:trackBounds.top+40}));
+      check(scroll.scrollTop===0,'tapping or moving on empty scrollbar track cannot jump the leaderboard');
       const touch=new Event('touchmove',{bubbles:true,cancelable:true});scroll.dispatchEvent(touch);
       check(!touch.defaultPrevented,'leaderboard touch scrolling remains available');
       const outsideTouch=new Event('touchmove',{bubbles:true,cancelable:true});document.body.dispatchEvent(outsideTouch);
