@@ -8,6 +8,11 @@ SHA-256: `e905c929c0de3d59c565d8903db7f3ca27cd78fa76212dcf14db2796d3b2ad7d`.
 
 The yellow, blue and red birds, day/night backgrounds, ground, pipes, title, Get Ready instructions, Play/leaderboard buttons, copyright caption, large and result-screen number glyphs, Game Over heading, medals, all three sparkle sizes, NEW indicator, and scorecard are cropped directly from that sheet. Rate is no longer displayed.
 
+The tab icon, `public/assets/app/favicon-yellow.png`, uses the yellow bird's
+middle-height wing pose at atlas rectangle (6, 982, 34, 24). Nearest-neighbor
+scaling gives each original 1x1 art pixel a 3x3 block, centered on a transparent
+64x64 canvas. The user's example image is used only to identify the pose.
+
 The account/leaderboard demo uses the user's **FLAPPY BIRD MODIFIED SPRITES.png**,
 copied byte-for-byte to `public/assets/ui/custom-sprites.png`. The matching
 `.aseprite` source is preserved in the repository. Its source pixels are half
