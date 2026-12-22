@@ -6,7 +6,7 @@ import { LEVEL3_TEST_SCORE, createLevel3Chunk, pipePose, pipeShaftLength, pipeBo
 import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 
 export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
-  const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map();
+  const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map(),backgrounds=[];
   let rect = { width, height }, now = 0, document, focused = true;
   const selection={rangeCount:0,removeAllRanges(){this.rangeCount=0;}};
   function makeContext() {
@@ -41,7 +41,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     elements.set(id || `anonymous-${elements.size}`,element);
   }
   document = {
-    documentElement:{requestFullscreen:fullscreenRequest},
+    documentElement:{requestFullscreen:fullscreenRequest,style:{setProperty(key,value){this[key]=value;}}},
     exitFullscreen:fullscreenExit, fullscreenEnabled, fullscreenElement:null,
     hasFocus:()=>focused,
     getSelection:()=>selection,
@@ -59,6 +59,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';}}),
     matchMedia:query=>({matches:query.includes('coarse')?coarsePointer:reducedMotion}), ResizeObserver:class { observe() {} },
     requestAnimationFrame:callback=>frames.push(callback),
+    OffscreenCanvas:class{constructor(width,height){this.width=width;this.height=height;this.context=makeContext();backgrounds.push(this);}getContext(){return this.context;}},
     setTimeout(fn){const id=Symbol();timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
     localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
     Image:class { set src(value) { images.push(value); queueMicrotask(()=>this.onload()); } },
@@ -71,7 +72,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const client=(await readFile(new URL('../public/game.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'');
   const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
-  return {controller,elements,events,stored,images,timers,selection,
+  return {controller,elements,events,stored,images,timers,selection,backgrounds,rootStyle:document.documentElement.style,
     setFullscreen(active){document.fullscreenElement=active?document.documentElement:null;events.get('fullscreenchange')();},
     activeElement:()=>document.activeElement,
     tick(seconds,frameLag=0) { now+=seconds*1000; frames.shift()(now-frameLag*1000); },
@@ -565,8 +566,28 @@ export async function checkFullscreenButton(){
   assert.equal(enters,1);assert.deepEqual(c.controller.game.bird,before,'fullscreen button never flaps during a flight');
   c.setFullscreen(true);button.events.click({preventDefault(){}});assert.equal(exits,1,'same permanent button exits fullscreen');
   const phone=await createClient({coarsePointer:true,dpr:3,width:390,height:844});
-  assert.equal(phone.elements.get('game').width,Math.round(390*2),'phone backing canvas caps density at 2x to reduce fill work');
+  assert.equal(phone.elements.get('game').width,Math.round(390*1.5),'phone backing canvas caps density at 1.5x to reduce fill work');
   assert.equal(phone.controller.game.height,384,'mobile performance adjustment never changes world geometry');
+}
+
+export async function checkMobileRendering(){
+  const c=await createClient({coarsePointer:true,dpr:3,width:390,height:624,random:()=>.8});
+  c.tick(1/60);
+  assert.equal(c.elements.get('game').contextOptions.alpha,false,'the fully painted game does not request an unnecessary alpha surface');
+  assert.equal(c.rootStyle['--edge-sky'],'rgb(78,192,202)');
+  assert.equal(c.rootStyle['--edge-ground'],'rgb(222,216,149)');
+  assert.equal(c.backgrounds.length,1);
+  const background=c.backgrounds[0],paintCount=background.context.renderCount;
+  for(let i=0;i<30;i++)c.tick(1/120);
+  assert.equal(background.context.renderCount,paintCount,'static skyline is rasterized once, not on every frame');
+  c.controller.prepareRun();c.controller.flap();
+  for(let i=0;i<15;i++){c.tick(1/120);if(i%5===0)c.controller.flap();}
+  assert.equal(background.context.renderCount,paintCount+1,'night scenery replaces the day cache only once across repeated flaps');
+  assert.equal(c.rootStyle['--edge-sky'],'rgb(0,135,147)','the decorative top matches the selected night background');
+  c.resize(844,527.5);c.tick(1/120);
+  assert.equal(c.backgrounds.length,1,'rotation reuses a single bounded backdrop');
+  assert.equal(background.context.renderCount,paintCount+2,'rotation rebuilds scenery for the new uniform scale');
+  assert.equal(c.controller.game.height,384);
 }
 
 export async function checkMobileSelection(){

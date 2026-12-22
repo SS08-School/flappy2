@@ -37,7 +37,7 @@ try{
   check(audioProbe.buffers.size===5,'browser decodes all five supplied sounds, including mobile-compatible point WAV');
   await audioProbe.context.close();
   const displayScale=$('game-frame').getBoundingClientRect().height/384;
-  if(new URLSearchParams(location.search).has('coarse'))check($('game').width===Math.round($('game-frame').getBoundingClientRect().width*Math.min(devicePixelRatio,2)),'touch display uses reduced-density gameplay canvas without changing UI scale');
+  if(new URLSearchParams(location.search).has('coarse'))check($('game').width===Math.round($('game-frame').getBoundingClientRect().width*Math.min(devicePixelRatio,1.5)),'touch display uses reduced-density gameplay canvas without changing UI scale');
   check(Math.abs(Number(getComputedStyle($('game-ui')).zoom)-displayScale)<.001,'UI layout scale matches the game without a resampled parent transform');
   check(getComputedStyle($('game-ui')).transform==='none','UI canvases avoid secondary transform filtering');
   check(getComputedStyle($('game')).imageRendering==='crisp-edges','game sprites use crisp fractional scaling');
@@ -92,7 +92,7 @@ try{
       $('play-button').click();await until(()=>!$('ready-back').hidden&&!$('ready-back').disabled,'second Ready');
       $('game').dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true}));
       check($('ready-back').hidden,'Ready Back disappears on first flap');
-      check(!$('fullscreen-button').hidden,'fullscreen sprite remains visible during a flight');
+      check($('fullscreen-button').hidden,'fullscreen sprite disappears during a flight');
       await until(()=>!$('play-controls').hidden&&!$('play-button').disabled,'run did not finish');
       $('leaderboard-button').click();
       await until(()=>!$('leaderboard-scroll').hidden&&!$('panel-back').disabled,'leaderboard did not open');

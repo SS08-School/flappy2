@@ -12,11 +12,13 @@ import { createGameUI } from './game-ui.mjs';
 const $ = id => document.getElementById(id);
 // Let supporting browsers present the game canvas without an extra compositor
 // queue, including after its surface is recreated by a fullscreen resize.
-const canvas = $('game'), ctx = canvas.getContext('2d', { desynchronized: true }), ui = $('game-ui');
+const canvas = $('game'), ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }), ui = $('game-ui');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Keep high-density phones from rasterizing a full-screen 3x canvas on every
-// refresh. This changes backing resolution only, never world scale or physics.
-const renderDpr = () => Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 2 : 3);
+// Keep high-density phones from rasterizing millions of redundant pixels on
+// every refresh. This changes backing resolution only, never scale or physics.
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
+const renderDpr = () => Math.min(devicePixelRatio || 1, coarsePointer ? 1.5 : 3);
+let backgroundCache = null, backgroundKey = '', edgeKey = '';
 let screen = 'home', loaded = false, view, night = false, pageFocused = document.hasFocus?.() ?? true;
 const suspended = () => document.hidden || !pageFocused;
 // Browsers can stop RAF entirely in another tab. Reconcile that elapsed time
@@ -384,7 +386,20 @@ function frame() {
   const pipePixel = value => Math.round(value * factor) / factor;
   ctx.setTransform(factor, 0, 0, factor, 0, 0); ctx.imageSmoothingEnabled = false;
   const width = game.width, ground = game.ground, ox = (width - METRICS.width) / 2, oy = (game.height - METRICS.height) / 2;
-  drawBackground(ctx, width, game.height, ground, screen === 'home' ? false : night);
+  const dark=screen!=='home'&&night;
+  // The skyline never moves. Rasterize it once per size/day change instead of
+  // repeatedly scaling overlapping atlas crops on every mobile refresh.
+  if(loaded&&coarsePointer&&typeof OffscreenCanvas==='function'){
+    const key=`${canvas.width}:${canvas.height}:${dark}`;
+    if(key!==backgroundKey){
+      backgroundCache ||= new OffscreenCanvas(canvas.width,canvas.height);
+      backgroundCache.width=canvas.width;backgroundCache.height=canvas.height;
+      const backdrop=backgroundCache.getContext('2d',{alpha:false});
+      backdrop.setTransform(factor,0,0,factor,0,0);backdrop.imageSmoothingEnabled=false;
+      drawBackground(backdrop,width,game.height,ground,dark);backgroundKey=key;
+    }
+    ctx.drawImage(backgroundCache,0,0,canvas.width,canvas.height,0,0,width,game.height);
+  }else drawBackground(ctx,width,game.height,ground,dark);
   const pose = game.presentation();
   const upperOverlays=[];
   const drawLevel3Post=(pipe,post,up)=>{
@@ -454,6 +469,18 @@ function frame() {
   if (sceneBlack > 0) {
     ctx.save(); ctx.fillStyle = '#000'; ctx.globalAlpha = sceneBlack;
     ctx.fillRect(0, 0, width, game.height); ctx.restore();
+  }
+  if(coarsePointer){
+    const flash=impact?impactPresentation(impact.elapsed,impact.startingAngle,reducedMotion).flash:0;
+    const key=`${dark}:${flash}:${sceneBlack}`;
+    if(key!==edgeKey){
+      // Exact solid sky/sand colors sampled from the supplied sprite sheet.
+      // Match scene fades and hit flashes across the decorative extensions too.
+      const shade=rgb=>'rgb('+rgb.map(v=>Math.round((v+(255-v)*flash)*(1-sceneBlack))).join(',')+')';
+      document.documentElement.style.setProperty('--edge-sky',shade(dark?[0,135,147]:[78,192,202]));
+      document.documentElement.style.setProperty('--edge-ground',shade([222,216,149]));
+      edgeKey=key;
+    }
   }
 }
 requestAnimationFrame(frame);

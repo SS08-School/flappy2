@@ -195,6 +195,21 @@ database files remain untouched.
 
 ## Verify
 
+Tall phones extend the supplied sky and sand colors above and below the capped
+16:10 portrait playfield, including its fades, flashes and day/night changes.
+No sprites or gameplay coordinates are stretched to fill that decorative space.
+The fullscreen sprite hides during active flights and falling, returning when the
+run ends. Mobile rendering uses an opaque canvas capped at 1.5 backing pixels per
+CSS pixel and caches the stationary skyline until its size or day/night changes.
+Flaps still apply on pointerdown; rendering never waits for touch release.
+
+The iPhone Home Screen app loads the same deployed URL. There is no service worker
+or offline asset cache, and the server sends `Cache-Control: no-cache`. Code updates
+arrive on a fresh page load after deployment; fully close and reopen an already
+running Home Screen app to load them. No reinstall is needed for ordinary code
+updates. iOS controls the Home indicator; this web app cannot force it to auto-hide.
+Actual iPhone frame pacing and safe-area appearance still require device testing.
+
 ```sh
 npm test
 ```

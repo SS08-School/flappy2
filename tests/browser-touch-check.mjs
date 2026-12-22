@@ -3,6 +3,7 @@
 // Requires Node 22+; run against an isolated headless Chrome with a localhost
 // debugging port. This driver is never served or imported by the game.
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 const [base='http://localhost:3000',debug='http://127.0.0.1:9332']=process.argv.slice(2);
 let targets;
 for(let attempt=0;attempt<100;attempt++){
@@ -46,6 +47,11 @@ try{
   await command('Emulation.setFocusEmulationEnabled',{enabled:true});
   await command('Page.navigate',{url:base});
   await until(`document.getElementById('account-button')&&!document.getElementById('account-button').hidden&&!document.getElementById('account-button').disabled`,'Game did not load');
+  const layout=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return{background:getComputedStyle(document.body).backgroundImage,frame:[r.width,r.height],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],viewport:[innerWidth,innerHeight]};})()`);
+  assert.ok(layout.background.includes('rgb(78, 192, 202)')&&layout.background.includes('rgb(222, 216, 149)'),'Tall phone uses original sky/sand instead of black top/bottom bars');
+  assert.equal(layout.frame[1]/layout.frame[0],1.6,'phone keeps the existing maximum portrait frame');
+  assert.deepEqual(layout.scroll,layout.viewport,'decorative extensions never add page scrolling');results.push('Tall phone has sky/sand extensions and no document scrolling');
+  if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT,Buffer.from(image.data,'base64'));}
   await evaluate(`window.touchClicks=[];document.addEventListener('click',event=>{const button=event.target.closest('button');if(button)touchClicks.push({id:button.id,trusted:event.isTrusted});},true);`);
   await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),false);results.push('Native Account tap opens its panel');
   await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);
@@ -78,6 +84,7 @@ try{
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Second Play failed');
   const field=await evaluate(`(()=>{const r=document.getElementById('game').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*.45};})()`);
   await tapAt(field.x,field.y);assert.equal(await evaluate(`document.getElementById('ready-back').hidden`),true);results.push('Native gameplay tap still flaps');
+  assert.equal(await evaluate(`document.getElementById('fullscreen-button').hidden`),true,'Fullscreen sprite must disappear during the native-touch flight');results.push('Fullscreen sprite hides during flight');
   await until(`!document.getElementById('play-controls').hidden&&!document.getElementById('play-button').disabled`,'Run did not finish');
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Replay failed');results.push('Native Replay tap works');
   const clicks=await evaluate('touchClicks');assert.ok(clicks.length>0&&clicks.every(event=>event.trusted),'Button actions must come from trusted browser clicks');

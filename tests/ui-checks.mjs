@@ -33,6 +33,7 @@ export async function checkMenuWork(){
   const f=await fixture(),initial=f.stats().paints;
   for(let cycle=0;cycle<20;cycle++)for(const screen of ['home','ready','playing','hit','over','home']){
     f.app.sync({loaded:true,screen,busy:true});f.app.sync({loaded:true,screen,busy:false});f.app.close();
+    assert.equal(f.el('fullscreen-button').hidden,screen==='playing'||screen==='hit','fullscreen control hides throughout flight and falling, then returns after the run');
   }
   assert.equal(initial,7);assert.equal(f.stats().paints,initial,'twenty menu/run cycles reuse all existing button bitmaps');
   assert.equal(f.stats().focuses,0,'closing an already closed panel causes no focus/layout work');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { checkEngine, checkServer, checkAssets, checkPipeTiming, checkClassicVariety } from './checks.mjs';
-import { checkClient, checkGroundLoop, checkPipeAnchoring, checkBirdAnimation, checkRefreshRates, checkPipeSampling, checkInputLatency, checkResponsiveClient, checkDeviceInvariantGameplay, checkPreciseInputTiming, checkFullscreenInputTiming, checkManualFullscreen,checkBackgroundPlay,checkFullscreenButton,checkMobileSelection } from './client-checks.mjs';
+import { checkClient, checkGroundLoop, checkPipeAnchoring, checkBirdAnimation, checkRefreshRates, checkPipeSampling, checkInputLatency, checkResponsiveClient, checkDeviceInvariantGameplay, checkPreciseInputTiming, checkFullscreenInputTiming, checkManualFullscreen,checkBackgroundPlay,checkFullscreenButton,checkMobileSelection,checkMobileRendering } from './client-checks.mjs';
 import { checkPresentation, checkBirdVariants, checkNewBestPlacement, checkDeathContinuity } from './presentation-checks.mjs';
 import { checkAudio, checkGlimmer } from './audio-checks.mjs';
 import { checkScoreDigits } from './score-checks.mjs';
@@ -50,7 +50,9 @@ test('aspect-independent offscreen pipe timing', checkPipeTiming);
 test('precise input timestamps, frame stalls and refresh jitter', checkPreciseInputTiming);
 test('fullscreen and F11 retain immediate input after repeated display changes', checkFullscreenInputTiming);
 test('manual F11 requests full-display fullscreen without changing game input', checkManualFullscreen);
-test('fullscreen sprite works during flights and mobile rendering stays bounded',checkFullscreenButton);
+test('fullscreen sprite requests the API without flapping and mobile rendering stays bounded',checkFullscreenButton);
+
+test('mobile scenery is cached and portrait extensions match the supplied sky and sand',checkMobileRendering);
 test('background and frozen tabs cannot pause or rescue a flight',checkBackgroundPlay);
 test('mobile long presses cannot select the game or break touch controls',checkMobileSelection);
 test('random level 3 difficulty chunks and collisions', checkDifficulty);
