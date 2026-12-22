@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { checkEngine, checkServer, checkAssets, checkPipeTiming, checkClassicVariety } from './checks.mjs';
-import { checkClient, checkGroundLoop, checkPipeAnchoring, checkBirdAnimation, checkRefreshRates, checkPipeSampling, checkInputLatency, checkResponsiveClient, checkDeviceInvariantGameplay, checkPreciseInputTiming, checkFullscreenInputTiming, checkManualFullscreen,checkBackgroundPlay,checkFullscreenButton,checkMobileSelection,checkMobileRendering,checkSafeAreaScore,checkUniformSpriteScale } from './client-checks.mjs';
+import { checkClient, checkGroundLoop, checkPipeAnchoring, checkBirdAnimation, checkRefreshRates, checkPipeSampling, checkInputLatency, checkResponsiveClient, checkDeviceInvariantGameplay, checkPreciseInputTiming, checkFullscreenInputTiming, checkManualFullscreen,checkBackgroundPlay,checkFullscreenButton,checkMobileSelection,checkMobileRendering,checkSafeAreaScore,checkUniformSpriteScale,checkGroundFade } from './client-checks.mjs';
 import { checkPresentation, checkBirdVariants, checkNewBestPlacement, checkDeathContinuity } from './presentation-checks.mjs';
 import { checkAudio, checkGlimmer } from './audio-checks.mjs';
 import { checkScoreDigits } from './score-checks.mjs';
@@ -57,6 +57,7 @@ test('mobile scenery is cached and portrait fills the screen with fitted edge co
 test('score clears phone cutouts without rebuilding the canvas or changing gameplay',checkSafeAreaScore);
 
 test('all mobile sprites share one original pixel scale and landscape has no side bars',checkUniformSpriteScale);
+test('mobile ground extension follows scene fades and hit flashes without idle style writes',checkGroundFade);
 test('background and frozen tabs cannot pause or rescue a flight',checkBackgroundPlay);
 test('mobile long presses cannot select the game or break touch controls',checkMobileSelection);
 test('random level 3 difficulty chunks and collisions', checkDifficulty);

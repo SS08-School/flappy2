@@ -2,9 +2,9 @@
 html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000}
 body{touch-action:none}
 #safe-top-probe{position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none}
-/* iOS can fill the Home gesture inset from the page background, outside the
-   canvas. Use the exact sand color from the supplied ground sprite. */
-@media (pointer:coarse){html,body{background:#ded895}}
+/* iOS can paint the Home inset outside the canvas. The game synchronizes this
+   sand color with its hit flash and scene fade, starting black during loading. */
+@media (pointer:coarse){html,body{background:var(--ground-fill,#000)}}
 [hidden]{display:none!important}
 /* Desktop landscape is capped at 16:10; touch screens use their full viewport. */
 #game-frame{position:fixed;inset:0;margin:auto;width:min(100dvw,160dvh);height:100dvh;overflow:hidden;background:#4ec0ca;--frame-side-gap:max(0px,(100dvw - 160dvh)/2)}

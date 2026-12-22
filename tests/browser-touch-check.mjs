@@ -66,7 +66,7 @@ try{
   assert.deepEqual(layout.scroll,layout.viewport,'portrait layout never adds page scrolling');
   assert.equal(await evaluate(`getComputedStyle(document.documentElement).backgroundColor`),'rgb(222, 216, 149)');
   assert.equal(await evaluate(`getComputedStyle(document.body).backgroundColor`),'rgb(222, 216, 149)');results.push('iPhone portrait page fallback matches the ground sand color');
-  const controls=await evaluate(`(()=>{const a=document.getElementById('account-button').getBoundingClientRect(),p=document.getElementById('play-controls').getBoundingClientRect(),s=Number(getComputedStyle(document.getElementById('game-ui')).zoom);return{account:a.top,play:p.bottom,ground:innerHeight-48*s};})()`);
+  const controls=await evaluate(`(()=>{const a=document.getElementById('account-button').getBoundingClientRect(),p=document.getElementById('play-controls').getBoundingClientRect(),s=Number(getComputedStyle(document.getElementById('game-ui')).zoom);return{account:a.top,play:p.bottom,ground:innerHeight-112*s};})()`);
   assert.ok(controls.account>=0&&controls.account<20,'Account is near the top edge, not inset by portrait letterboxing');
   assert.ok(controls.play<controls.ground&&controls.ground-controls.play<20,'Play/Leaderboard sit near the actual lower ground edge with complete borders');results.push('Portrait fills the screen, edge controls fit, and no page scrolling occurs');
   const safeAreas=await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:44,bottom:34,left:0,right:0}}).then(()=>true).catch(()=>false);
@@ -90,11 +90,13 @@ try{
   await evaluate(`document.getElementById('account-user').value='touchtester';document.getElementById('account-pass').value='TemporaryDemo123';`);
   await tap('login-button');await until(`document.getElementById('pixel-window').hidden`,'Native Login tap did not close');results.push('Native Login tap works');
   await tap('account-button');await tap('panel-back');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);
+  await evaluate(`window.groundFadeSamples=[];new MutationObserver(()=>{const c=document.getElementById('game'),color=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).slice(0,3).map(Number),pixel=Array.from(c.getContext('2d').getImageData(Math.floor(c.width/2),c.height-2,1,1).data).slice(0,3);groundFadeSamples.push({color,pixel});}).observe(document.documentElement,{attributes:true,attributeFilter:['style']});`);
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Play tap did not open Ready');
   const scales=await evaluate(`(()=>{const c=document.getElementById('game'),b=document.getElementById('ready-back-art'),r=c.getBoundingClientRect();return{...spriteScales,ui:Number(getComputedStyle(document.getElementById('game-ui')).zoom),dpr:c.width/r.width,back:b.getBoundingClientRect().width/(b.width*2)};})()`);
   assert.ok(Math.abs(scales.bird.scale-scales.tutorial.scale)<.001,'player and tutorial bird share the same raster scale');
   assert.ok(Math.abs(scales.bird.scale-scales.ui*scales.dpr)<.001,'DOM buttons and canvas sprites share one display scale');
   assert.ok(Math.abs(scales.back-scales.ui)<.001,'Back preserves the custom sheet 1:2 conversion and common display scale');
+  assert.ok(34*scales.ui/896>=.06&&34*scales.ui/896<=.069,'the portrait bird matches the iPhone video at roughly 6–7% of screen height');
   results.push('Bird, Tap tutorial and Back retain their original relative pixel sizes');
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT.replace('.png','-ready.png'),Buffer.from(image.data,'base64'));}
   if(safeAreas){
@@ -142,6 +144,10 @@ try{
     assert.ok(leftInset>=59&&leftInset<69,'full-width landscape Back clears the phone notch with a small margin');results.push('Landscape controls clear the notch without side bars');
   }
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT.replace('.png','-landscape.png'),Buffer.from(image.data,'base64'));}
+  const fades=await evaluate('groundFadeSamples');
+  assert.ok(fades.some(q=>q.color.every(c=>c===0)),'page ground extension reaches full black during transitions');
+  assert.ok(fades.some(q=>q.color[0]>0&&q.color[0]<222),'page ground extension has intermediate fade frames');
+  assert.ok(fades.every(q=>q.color.every((c,i)=>Math.abs(c-q.pixel[i])<=2)),'the page extension and actual canvas sand share every sampled fade/flash color');results.push('Ground below the canvas fades and flashes with the rendered scene');
   const clicks=await evaluate('touchClicks');assert.ok(clicks.length>0&&clicks.every(event=>event.trusted),'Button actions must come from trusted browser clicks');
   console.log(JSON.stringify({passed:results,trustedClicks:clicks.length}));
 }finally{

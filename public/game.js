@@ -93,6 +93,14 @@ function updateControls() {
   const flash = impact ? impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).flash : 0;
   const uiOpacity=String((1 - sceneBlack) * (1 - flash));
   if(ui.style.opacity!==uiOpacity)ui.style.opacity=uiOpacity;
+  if(coarsePointer){
+    // iOS may paint the area beyond the canvas from the page background. Match
+    // the canvas's white hit flash and black scene fade there, too. Only write
+    // when the color changes; ordinary gameplay taps do not repaint page CSS.
+    const sand=[222,216,149].map(c=>Math.round((c+(255-c)*flash)*(1-sceneBlack)));
+    const color=`rgb(${sand.join(',')})`,style=document.documentElement.style;
+    if(style.getPropertyValue('--ground-fill')!==color)style.setProperty('--ground-fill',color);
+  }
   const fullscreenActive=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
   const fullscreenAvailable=fullscreenActive?Boolean(document.exitFullscreen||document.webkitExitFullscreen)
     :document.fullscreenEnabled!==false&&Boolean(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
@@ -112,20 +120,20 @@ function resize() {
   if (view && view.frameWidth === rect.width && view.frameHeight === rect.height && view.dpr === renderDpr()) {
     // Notch/status-bar changes can occur without resizing the viewport. Update
     // the HUD only; do not recreate the canvas or touch the simulation clock.
-    view.scoreY=scoreTop(view.scale);gameUI?.resize(view.width,view.sceneHeight-METRICS.groundHeight,safeTop/view.scale);return;
+    view.scoreY=scoreTop(view.scale);gameUI?.resize(view.width,view.sceneHeight-view.groundHeight,safeTop/view.scale);return;
   }
-  // One scale for every sprite. Tall screens reveal sky/ground around the
-  // original obstacle route instead of enlarging the bird or shrinking the UI.
+  // One scale for every sprite. Portrait framing enlarges the complete scene,
+  // rather than giving the bird, tutorial and buttons separate display scales.
   view = { ...next,scoreY:scoreTop(next.scale),dpr: renderDpr(), frameWidth: rect.width, frameHeight: rect.height };
   canvas.width = Math.round(view.pixelsWide * view.dpr); canvas.height = Math.round(view.pixelsHigh * view.dpr);
-  game.resize(view.width, view.height,view.sceneHeight);
+  game.resize(view.width, view.height,view.sceneHeight,view.groundHeight);
   ui.style.width = `${view.width}px`; ui.style.height = `${view.sceneHeight}px`;
   // Scale UI layout before rasterization. A transformed parent resamples its
   // already-painted child canvases and softens their pixel edges.
   ui.style.setProperty('--ui-scale', String(view.scale));
   // UI shadows sit behind the foreground ground strip, as in the reference.
-  const hudGround=view.sceneHeight-METRICS.groundHeight;
-  ui.style.clipPath = `inset(0px 0px ${METRICS.groundHeight}px 0px)`;
+  const hudGround=view.sceneHeight-view.groundHeight;
+  ui.style.clipPath = `inset(0px 0px ${view.groundHeight}px 0px)`;
   ui.style.setProperty('--buttons-y', `${coarsePointer?Math.floor((hudGround-78)/2)*2:hudGround-60}px`);
   ui.style.setProperty('--buttons-gap', `${Math.max(8,Math.min(16,view.width-232))}px`);
   ui.style.setProperty('--ready-back-y', `${coarsePointer?Math.floor((hudGround-32)/2)*2:hudGround-36}px`);
@@ -399,7 +407,7 @@ function frame() {
   const pipePixel = value => Math.round(value * factor) / factor;
   ctx.setTransform(factor, 0, 0, factor, 0, 0); ctx.imageSmoothingEnabled = false;
   const width = game.width, ground = game.ground, ox = (width - METRICS.width) / 2, oy = game.cameraY;
-  const sceneGround=view.sceneHeight-METRICS.groundHeight,cameraOrigin=pipePixel(game.cameraY);
+  const sceneGround=view.sceneHeight-view.groundHeight,cameraOrigin=pipePixel(game.cameraY);
   const dark=screen!=='home'&&night;
   // The skyline never moves. Rasterize it once per size/day change instead of
   // repeatedly scaling overlapping atlas crops on every mobile refresh.

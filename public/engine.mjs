@@ -13,17 +13,24 @@ export const LEVEL2_PHYSICS = { gap:108, minCenter:100, maxCenter:236, speed:36 
 export function viewportLayout(width, height, { uncapped=false }={}) {
   const pixelsWide=Math.max(1,uncapped?width:Math.min(width,height*METRICS.maxAspectRatio));
   const pixelsHigh=Math.max(1,height);
-  const scale=Math.min(pixelsHigh/METRICS.height,pixelsWide/METRICS.width);
-  return {scale,width:pixelsWide/scale,height:METRICS.height,sceneHeight:pixelsHigh/scale,pixelsWide,pixelsHigh};
+  const portraitPhone=uncapped&&pixelsHigh/pixelsWide>=1.6;
+  let scale=Math.min(pixelsHigh/METRICS.height,pixelsWide/METRICS.width);
+  // The iPhone reference uses the original ~512px-tall scene and 112px ground.
+  // Enlarge every sprite together on taller phones, with at least 256px across
+  // so the complete 238px scorecard and 248px button row remain visible.
+  if(portraitPhone)scale=Math.max(scale,Math.min(pixelsHigh/512,pixelsWide/256));
+  const groundHeight=portraitPhone?112:METRICS.groundHeight;
+  return {scale,width:pixelsWide/scale,height:METRICS.height,sceneHeight:pixelsHigh/scale,groundHeight,pixelsWide,pixelsHigh};
 }
 
 export class Game {
-  constructor({ width = METRICS.width, height = METRICS.height, sceneHeight=METRICS.height, random = Math.random, onEvent = () => {}, chunkPrefetch = null } = {}) {
-    this.width = Math.max(1,width); this.height = METRICS.height;this.sceneHeight=Math.max(METRICS.height,sceneHeight); this.random = random; this.onEvent = onEvent;
+  constructor({ width = METRICS.width, height = METRICS.height, sceneHeight=METRICS.height, groundHeight=METRICS.groundHeight, random = Math.random, onEvent = () => {}, chunkPrefetch = null } = {}) {
+    this.width = Math.max(1,width); this.height = METRICS.height;this.groundHeight=groundHeight;
+    this.sceneHeight=Math.max(METRICS.height+groundHeight-METRICS.groundHeight,sceneHeight); this.random = random; this.onEvent = onEvent;
     this.chunkPrefetch=chunkPrefetch;this.reset();
   }
   get routeGround(){return this.height-METRICS.groundHeight;}
-  get cameraY(){return(this.sceneHeight-this.height)/2;}
+  get cameraY(){return(this.sceneHeight-this.height-this.groundHeight+METRICS.groundHeight)/2;}
   get ceiling(){return-this.cameraY;}
   get ground() { return this.routeGround+this.cameraY; }
   get pipeStartX() { return this.bird.x + PHYSICS.firstPipeDistance; }
@@ -40,11 +47,12 @@ export class Game {
     this.level3Director = null;
     this.pendingChunk=null;this.chunkPrefetch?.reset();
   }
-  resize(width, height, sceneHeight=METRICS.height) {
+  resize(width, height, sceneHeight=METRICS.height, groundHeight=METRICS.groundHeight) {
     // Camera edges may reveal more sky/ground. Obstacle coordinates, openings,
     // motion rails, velocities and the bird's current position stay unchanged.
     const oldX=this.bird.x;
-    this.width=Math.max(1,width);this.sceneHeight=Math.max(METRICS.height,sceneHeight);
+    this.width=Math.max(1,width);this.groundHeight=groundHeight;
+    this.sceneHeight=Math.max(METRICS.height+groundHeight-METRICS.groundHeight,sceneHeight);
     this.bird.x=birdX(this.width);
     const shift=this.bird.x-oldX;
     if(this.nextChunkX!==null)this.nextChunkX+=shift;

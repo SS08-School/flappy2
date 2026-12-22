@@ -41,7 +41,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     elements.set(id || `anonymous-${elements.size}`,element);
   }
   document = {
-    documentElement:{requestFullscreen:fullscreenRequest,style:{setProperty(key,value){this[key]=value;}}},
+    documentElement:{requestFullscreen:fullscreenRequest,style:{writes:0,getPropertyValue(key){return this[key]||'';},setProperty(key,value){this[key]=value;this.writes++;}}},
     exitFullscreen:fullscreenExit, fullscreenEnabled, fullscreenElement:null,
     hasFocus:()=>focused,
     getSelection:()=>selection,
@@ -315,7 +315,7 @@ export async function checkResponsiveClient() {
     };
     centered([702,182]);
     assert.ok(Math.abs(game.width/game.sceneHeight-width/height)<1e-9,'camera follows the fitted frame aspect ratio');
-    const sceneGround=game.sceneHeight-48;
+    const sceneGround=game.sceneHeight-game.groundHeight;
     assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),sceneGround-36,'ready Back stays above the ground at every ratio');
     assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),sceneGround-60);
     c.controller.prepareRun(); c.tick(.02); centered([584,116]);
@@ -346,14 +346,14 @@ export async function checkDeviceInvariantGameplay(){
     let expected;
     for(const [width,height] of shapes){
       let state=seed;const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-      const view=viewportLayout(width,height),game=new Game({...view,random});game.start();game.score=LEVEL3_TEST_SCORE;game.activateLevel3();
+      const view=viewportLayout(width,height,{uncapped:true}),game=new Game({...view,random});game.start();game.score=LEVEL3_TEST_SCORE;game.activateLevel3();
       for(let i=0;i<12;i++)game.appendLevel3Chunk();
       assert.equal(game.difficulty,3);assert.equal(game.height,384);assert.equal(game.routeGround,336);
       const samples=[0,.137,1,4,8,13,21,34].map(time=>snapshot(game,time));
       expected ||= samples;assert.deepEqual(samples,expected,'pipe layout, motion and collision decisions depend on gameplay time, not device shape');
       game.bird.y=201;game.bird.vy=-123;const before=snapshot(game,1.3),queue=number(game.nextChunkX-game.bird.x),port={...game.lastExitPort};
       for(const [nextWidth,nextHeight] of shapes){
-        const next=viewportLayout(nextWidth,nextHeight);game.resize(next.width,next.height,next.sceneHeight);
+        const next=viewportLayout(nextWidth,nextHeight,{uncapped:true});game.resize(next.width,next.height,next.sceneHeight,next.groundHeight);
         assert.equal(game.bird.y,201);assert.equal(game.bird.vy,-123);assert.equal(game.difficulty,3);
         assert.deepEqual(snapshot(game,1.3),before,'rotation changes only camera framing, including for moving gates and roofs');
         assert.equal(number(game.nextChunkX-game.bird.x),queue);assert.deepEqual(game.lastExitPort,port);
@@ -583,8 +583,8 @@ export async function checkMobileRendering(){
   assert.equal(c.elements.get('game').contextOptions.alpha,false,'the fully painted game does not request an unnecessary alpha surface');
   assert.equal(c.elements.get('game').height,1266,'canvas covers full portrait height, including the ground');
   const ui=c.elements.get('game-ui').style,uiScale=Number(ui['--ui-scale']);
-  assert.equal(uiScale,390/288,'UI shares the original 288-pixel portrait scale with gameplay');
-  const groundY=844-48*uiScale,playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
+  assert.equal(uiScale,390/256,'UI and gameplay enlarge together to the iPhone reference proportions');
+  const groundY=844-112*uiScale,playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
   assert.ok(playBottom<groundY&&groundY-playBottom<20,'complete Play/Leaderboard buttons sit close above the lower ground edge');
   const backBottom=(parseFloat(ui['--ready-back-y'])+28)*uiScale;
   assert.ok(backBottom<groundY&&groundY-backBottom<10,'ready Back sits close to the lower ground edge');
@@ -614,11 +614,33 @@ export async function checkUniformSpriteScale(){
     assert.deepEqual(tutorial.matrix.slice(0,4),bird.matrix.slice(0,4),'tutorial and bird use exactly the same pixel scale');
     assert.equal(bird.args[6],34);assert.equal(tutorial.args[6],114,'sprite dimensions stay in their original ratio');
     const tutorialBirdX=tutorial.args[4]+57;
-    assert.ok(tutorialBirdX-c.controller.game.bird.x>=54-1e-7,'extra-wide framing keeps the player clear of the tutorial bird');
+    assert.ok(tutorialBirdX-c.controller.game.bird.x>=53.5-1e-7,'extra-wide framing keeps the player clear of the tutorial bird within native-pixel rounding');
     assert.equal(canvas.width,Math.round(width*1.5),'phones use their full landscape width, including beyond 16:10');
+    if(height>width){
+      assert.ok(34*scale/height>=.06&&34*scale/height<=.069,'bird matches the iPhone reference size of roughly 6–7% of screen height');
+      assert.ok(112*scale/height>=.18&&112*scale/height<=.23,'portrait uses the full original ground depth, roughly the lower fifth');
+      assert.ok(c.controller.game.width>=256,'the complete scorecard and button row fit without independent scaling');
+    }
     const game=c.controller.game;c.controller.flap();assert.ok(game.pipes[0].x>=game.width-1e-7,'first pipe is born offscreen even on extra-wide phones');
     assert.ok(Math.abs(game.pipes[0].x-game.bird.x-PHYSICS.firstPipeDistance)<1e-7,'wider camera never changes first-pipe reaction time');
   }
+}
+
+export async function checkGroundFade(){
+  const c=await createClient({width:414,height:896,coarsePointer:true,reducedMotion:false});
+  const color=()=>c.rootStyle.getPropertyValue('--ground-fill');
+  c.tick(0);assert.equal(color(),'rgb(0,0,0)','initial loading fade also covers the page ground extension');
+  c.tick(.1);assert.notEqual(color(),'rgb(0,0,0)');assert.notEqual(color(),'rgb(222,216,149)','ground extension follows the fade rather than staying solid sand');
+  c.tick(.5);assert.equal(color(),'rgb(222,216,149)');
+  const writes=c.rootStyle.writes;
+  for(let i=0;i<30;i++)c.tick(1/120);
+  assert.equal(c.rootStyle.writes,writes,'ordinary animation does not rewrite page styles');
+  c.controller.prepareRun();c.tick(.36);assert.equal(color(),'rgb(0,0,0)','Play transition blacks out the entire ground extension');
+  c.tick(.7);assert.equal(color(),'rgb(222,216,149)');
+  c.controller.flap();c.controller.game.hit();c.tick(0);
+  assert.equal(color(),'rgb(248,247,234)','the original 80% white death flash includes the area outside the canvas');
+  for(let i=0;i<12;i++)c.tick(.1);
+  assert.equal(color(),'rgb(222,216,149)','ground returns to sand after the flash');
 }
 
 export async function checkSafeAreaScore(){

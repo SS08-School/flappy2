@@ -119,14 +119,14 @@ with only its middle shortened.
 
 ## Reference measurements
 
-The obstacle route uses the same **288 × 384** reference measurements and generation floor at y=336 on every device. Every sprite, including the bird, Tap tutorial and custom Back button, uses one common display scale: the smaller of viewport width/288 and height/384. Tall screens reveal extra sky and ground around the original route, with the outer ceiling and floor at the visible edges. Pipe heights, gaps, motion rails, speed and timing stay unchanged. Desktop landscape width is capped at **16:10**; phones fill their entire viewport in portrait and landscape. Extra-wide phones reveal more behind the bird while retaining the same approach distance ahead. Rotation refits the camera without pausing, restarting, moving the bird vertically or refitting obstacles. Artwork is never stretched along one axis or independently shrunk to fit the UI.
+The obstacle route uses the same **288 × 384** reference measurements and generation floor at y=336 on every device. Every sprite, including the bird, Tap tutorial and custom Back button, uses one common display scale. Laptop/desktop and landscape framing retain the smaller of viewport width/288 and height/384. Portrait phones enlarge that scale toward a 512px-tall scene, retaining at least 256 native pixels across so the complete scorecard and button row fit. They show the original 112px ground sprite, about the lower fifth of a tall phone, rather than a thin strip below excess sky. Pipe heights, gaps, motion rails, speed and timing stay unchanged. Desktop landscape width is capped at **16:10**; phones fill their entire viewport in portrait and landscape. Extra-wide phones reveal more behind the bird while retaining the same approach distance ahead. Rotation refits the camera without pausing, restarting, moving the bird vertically or refitting obstacles. Artwork is never stretched along one axis or independently shrunk to fit the UI.
 
 Continue development on `main`. The `Flappy-Bird-Original-Mobile-Version-11-23-2026` branch preserves the original mobile version and must remain unchanged.
 
 | Element | Native measurement |
 | --- | --- |
 | Bird / pipe width | 34 × 24 / 52 px |
-| Foreground ground strip | 48 px; ground at y=336 |
+| Foreground ground | 48 px in laptop/landscape framing; full 112 px in portrait phones. Generated obstacles retain y=336 as their reference floor. |
 | Pipe speed / spacing / gap | 120 px/s / 156 px / 100 px |
 | First pipe | Starts offscreen on the first flap, 426.48 native px ahead of the bird, based on the maximum 16:10 world |
 | Simulation | 60 Hz steps, with fractional steps at exact input times |
@@ -198,19 +198,26 @@ database files remain untouched.
 Portrait fills the actual viewport height, including pipe shafts and the ground;
 there are no separate decorative bands above/below a smaller game canvas. The
 desktop landscape width is capped at 16:10; phones fill their full landscape width.
-Gameplay and UI share one display scale based on the original 288 × 384 frame.
-The same 384-unit obstacle route remains centered in taller views, with extra sky
-and ground visible around it. The outer ceiling/floor follow the visible edges.
+Gameplay and UI share one display scale. Portrait phones use the original mobile
+scene proportions (roughly 512px tall, with the full 112px ground) and a minimum
+256px width for complete controls. The same 384-unit obstacle route remains
+centered above that ground. The outer ceiling/floor follow the visible playfield.
 The supplied [gameplay reference](https://www.youtube.com/watch?v=HzvpOtyJYGs)
 was checked around 0:02 and 0:05 for the common tutorial/player sprite scale;
 its older artwork is not imported.
+The [iPhone recording](https://www.youtube.com/watch?v=EQAlcVPXtB4) was also checked
+at 0:20 and 0:50: its bird occupies roughly 6–7% of the recorded screen height and
+the ground roughly the lower fifth. The portrait adjustment matches those
+proportions with one scale for every supplied sprite; laptop framing is unchanged.
 Mobile Account/fullscreen controls respect the top/side safe areas; Play,
 Leaderboard and ready Back sit close above the ground instead of being clipped.
 The official score digits also clear the reported top safe area plus an eight-CSS-
 pixel margin, rounded to the existing UI pixel grid. Safe-area-only changes update
 the HUD without recreating the canvas or resetting input timing. Touch
 devices use the supplied ground's exact sand color (`#ded895`) for the page
-background, including any bottom inset that iOS paints outside the canvas.
+background, including any bottom inset that iOS paints outside the canvas. That
+fallback color follows the same black scene fade and white hit flash as the canvas;
+unchanged gameplay frames do not rewrite page styles.
 The fullscreen sprite hides during active flights and falling, returning when the
 run ends only if the browser supports page fullscreen. Mobile rendering uses an
 opaque canvas capped at 1.5 backing pixels per

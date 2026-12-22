@@ -70,8 +70,10 @@ that test data. Real authentication and database work are not authorized yet.
 - Preserve aspect-independent obstacle geometry, physics, timing and input
   responsiveness. Use one common pixel scale for gameplay and UI. Desktop
   landscape width is capped at 16:10; phones fill their viewport in either
-  orientation. Tall screens reveal additional sky/ground around the unchanged
-  obstacle route, with the outer ceiling/floor at the visible edges. No forced
+  orientation. Portrait phones enlarge all sprites together toward the supplied
+  iPhone reference's 512px scene and full 112px ground, with at least 256 native
+  pixels of width for complete controls. Camera framing surrounds the unchanged
+  obstacle route; outer ceiling/floor follow the visible playfield. No forced
   fullscreen on taps.
 - Preserve the user's detailed mockup requirements in `docs/account-ui-spec.md`.
 - Do not reintroduce proposal powerups, health, extra game text or other removed
