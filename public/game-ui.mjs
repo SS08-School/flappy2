@@ -175,11 +175,11 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   return {
     model,close,openLeaderboard:()=>{returnBoardScroll=null;open('leaderboard');},get modalActive(){return Boolean(kind);},
     load(){ready=true;layout();},resize:layout,
-    sync({loaded,screen,busy:transition}){
+    sync({loaded,screen,busy:transition,fullscreenAvailable=false}){
       currentScreen=screen;
-      const signature=`${loaded}:${screen}:${transition}:${kind}:${model.current?.username}`;
+      const signature=`${loaded}:${screen}:${transition}:${kind}:${model.current?.username}:${fullscreenAvailable}`;
       if(signature===lastSync)return;lastSync=signature;
-      el('fullscreen-button').hidden=!loaded||screen==='playing'||screen==='hit';
+      el('fullscreen-button').hidden=!loaded||!fullscreenAvailable||screen==='playing'||screen==='hit';
       el('account-button').hidden=!loaded||screen!=='home';el('account-button').disabled=transition||busy||success;
       el('ready-back').hidden=!loaded||screen!=='ready';el('ready-back').disabled=transition;
       el('panel-back').disabled=transition||busy;

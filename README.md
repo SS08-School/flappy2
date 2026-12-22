@@ -199,7 +199,8 @@ Tall phones extend the supplied sky and sand colors above and below the capped
 16:10 portrait playfield, including its fades, flashes and day/night changes.
 No sprites or gameplay coordinates are stretched to fill that decorative space.
 The fullscreen sprite hides during active flights and falling, returning when the
-run ends. Mobile rendering uses an opaque canvas capped at 1.5 backing pixels per
+run ends only if the browser supports page fullscreen. The 16:10 cap applies in
+both orientations. Mobile rendering uses an opaque canvas capped at 1.5 backing pixels per
 CSS pixel and caches the stationary skyline until its size or day/night changes.
 Flaps still apply on pointerdown; rendering never waits for touch release.
 

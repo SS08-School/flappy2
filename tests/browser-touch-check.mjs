@@ -52,6 +52,10 @@ try{
   assert.equal(layout.frame[1]/layout.frame[0],1.6,'phone keeps the existing maximum portrait frame');
   assert.deepEqual(layout.scroll,layout.viewport,'decorative extensions never add page scrolling');results.push('Tall phone has sky/sand extensions and no document scrolling');
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT,Buffer.from(image.data,'base64'));}
+  await evaluate(`Object.defineProperty(document,'fullscreenEnabled',{configurable:true,value:false});`);
+  await until(`document.getElementById('fullscreen-button').hidden`,'Unsupported fullscreen button did not hide');
+  await evaluate(`delete document.fullscreenEnabled;`);
+  await until(`!document.getElementById('fullscreen-button').hidden`,'Supported fullscreen button did not return');results.push('Fullscreen control follows browser API availability');
   await evaluate(`window.touchClicks=[];document.addEventListener('click',event=>{const button=event.target.closest('button');if(button)touchClicks.push({id:button.id,trusted:event.isTrusted});},true);`);
   await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),false);results.push('Native Account tap opens its panel');
   await tap('account-button');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);

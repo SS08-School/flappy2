@@ -93,7 +93,10 @@ function updateControls() {
   const flash = impact ? impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).flash : 0;
   const uiOpacity=String((1 - sceneBlack) * (1 - flash));
   if(ui.style.opacity!==uiOpacity)ui.style.opacity=uiOpacity;
-  gameUI?.sync({loaded,screen,busy:scene.phase!=='idle'});
+  const fullscreenActive=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+  const fullscreenAvailable=fullscreenActive?Boolean(document.exitFullscreen||document.webkitExitFullscreen)
+    :document.fullscreenEnabled!==false&&Boolean(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+  gameUI?.sync({loaded,screen,busy:scene.phase!=='idle',fullscreenAvailable});
 }
 function paintControls() {
   if (!loaded) return;

@@ -56,7 +56,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
     // Gameplay fixtures isolate the UI renderer; account behavior has its own
     // model/controller checks and real-browser verification.
     loadUIAssets:()=>Promise.resolve(),
-    createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';}}),
+    createGameUI:()=>({modalActive:false,model:{startFlight(){},finishFlight(){}},close(){},resize(){},load(){},tick(){},openLeaderboard(){this.modalActive=true;},sync({loaded,screen,fullscreenAvailable}){elements.get('account-button').hidden=!loaded||screen!=='home';elements.get('ready-back').hidden=!loaded||screen!=='ready';elements.get('fullscreen-button').hidden=!loaded||!fullscreenAvailable||screen==='playing'||screen==='hit';}}),
     matchMedia:query=>({matches:query.includes('coarse')?coarsePointer:reducedMotion}), ResizeObserver:class { observe() {} },
     requestAnimationFrame:callback=>frames.push(callback),
     OffscreenCanvas:class{constructor(width,height){this.width=width;this.height=height;this.context=makeContext();backgrounds.push(this);}getContext(){return this.context;}},
@@ -559,13 +559,18 @@ export async function checkBackgroundPlay(){
 export async function checkFullscreenButton(){
   let enters=0,exits=0;
   const c=await createClient({coarsePointer:true,fullscreenRequest:options=>{assert.equal(options.navigationUI,'hide');enters++;return Promise.resolve();},fullscreenExit:()=>{exits++;return Promise.resolve();}});
+  assert.equal(c.elements.get('fullscreen-button').hidden,false,'capable browser shows fullscreen on its menu');
   c.controller.prepareRun();c.controller.flap();
   const button=c.elements.get('fullscreen-button'),before={...c.controller.game.bird};
+  assert.equal(button.hidden,true,'flight hides fullscreen even in capable browsers');
   c.events.get('pointerdown')({button:0,target:{closest:selector=>selector==='[data-ui-control="fullscreen"]'?button:null},preventDefault(){throw Error('Fullscreen pointer must not be consumed as a flap');}});
   button.events.click({preventDefault(){}});await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(enters,1);assert.deepEqual(c.controller.game.bird,before,'fullscreen button never flaps during a flight');
   c.setFullscreen(true);button.events.click({preventDefault(){}});assert.equal(exits,1,'same permanent button exits fullscreen');
   const phone=await createClient({coarsePointer:true,dpr:3,width:390,height:844});
+  assert.equal(phone.elements.get('fullscreen-button').hidden,true,'no fullscreen API means no fullscreen button');
+  const blocked=await createClient({fullscreenEnabled:false,fullscreenRequest:()=>{throw Error('Disabled API must not be offered');}});
+  assert.equal(blocked.elements.get('fullscreen-button').hidden,true,'disabled page fullscreen is also hidden even if a method exists');
   assert.equal(phone.elements.get('game').width,Math.round(390*1.5),'phone backing canvas caps density at 1.5x to reduce fill work');
   assert.equal(phone.controller.game.height,384,'mobile performance adjustment never changes world geometry');
 }
