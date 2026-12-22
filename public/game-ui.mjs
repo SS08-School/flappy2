@@ -7,7 +7,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   const panel=el('pixel-window'), art=el('pixel-window-art'), form=el('account-form');
   const scroll=el('leaderboard-scroll'), rows=el('leaderboard-rows'), track=el('leaderboard-track');
   const fields=[el('account-user'),el('account-pass'),el('account-confirm')];
-  let kind=null,width=134,height=92,worldWidth=288,ground=336,ready=false;
+  let kind=null,width=134,height=92,worldWidth=288,ground=336,safeTop=0,ready=false;
   let message='',busy=false,success=false,closeTimer=null,generation=0,lastSecond=-1,lastBlink=-1,lastSync='',currentScreen='home';
   let buttonKey='',staticButtonsPainted=false,boardWeek=null;
   let returnBoardScroll=null,drag=null;
@@ -33,12 +33,12 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
       staticButtonsPainted=true;
     }
   }
-  function layout(nextWidth=worldWidth,nextGround=ground){
+  function layout(nextWidth=worldWidth,nextGround=ground,nextSafeTop=safeTop){
     drag=null;
-    worldWidth=nextWidth;ground=nextGround;
+    worldWidth=nextWidth;ground=nextGround;safeTop=nextSafeTop;
     width=Math.min(178,Math.floor(worldWidth/2)-8);
     const tallName=model.current&&textWidth(model.current.username)>Math.floor((worldWidth-50)/2)-12;
-    const y=kind==='leaderboard'?(tallName?26:20):48;
+    const y=Math.max(kind==='leaderboard'?(tallName?26:20):48,safeTop>0?Math.ceil((safeTop+40)/2):0);
     height=kind==='leaderboard'?146-y:92;
     place(panel,Math.floor((worldWidth/2-width)/2),y,width,height);
     if(art.width!==width)art.width=width;if(art.height!==height)art.height=height;

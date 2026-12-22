@@ -222,7 +222,12 @@ function postEndX(pipe,ground,part){
   }
   return end;
 }
-export function pipeShaftLength(pipe,ground,up=false){return up&&pipe.topLength?pipe.topLength:(ground+400)/Math.SQRT1_2;}
+export function pipeShaftLength(pipe,ground,up=false,ceiling=0){
+  // Extend authored short roofs into newly revealed sky without moving a cap
+  // or changing the opening. Rendering and collisions use the same shaft.
+  if(up&&pipe.topLength)return pipe.topLength+Math.max(0,-ceiling)/Math.max(.25,Math.abs(Math.cos(pipe.topRecord?.[2]??0)));
+  return(ground+400)/Math.SQRT1_2;
+}
 function exposeRoofTips(pipes,ground){
   // Slide only the foreground roof along x until its near edge clears every
   // complete rear cap. Shaft overlap and the lower exit stay as authored.
@@ -237,23 +242,23 @@ function exposeRoofTips(pipes,ground){
     }
   }
 }
-export function pipeBounds(pipe,ground,xOffset=0,pose=pipePose(pipe,xOffset)){
+export function pipeBounds(pipe,ground,xOffset=0,pose=pipePose(pipe,xOffset),ceiling=0){
   let minX=Infinity,maxX=-Infinity;
   for(const [post,up] of [[pose.top,true],[pose.bottom,false]]){
-    const polygon=clipToGround(postVertices({...pipe,x:pipe.x+xOffset},post,up,pipeShaftLength(pipe,ground,up)),ground);
+    const polygon=clipToGround(postVertices({...pipe,x:pipe.x+xOffset},post,up,pipeShaftLength(pipe,ground,up,ceiling)),ground);
     for(const point of polygon){minX=Math.min(minX,point[0]);maxX=Math.max(maxX,point[0]);}
   }
   return {minX,maxX};
 }
 export function pipeHorizontalExtent(pipe,ground){const b=pipeBounds(pipe,ground),center=pipe.x+pipe.width/2;return Math.max(center-b.minX,b.maxX-center);}
 export function pipeScoreX(pipe){return pipe.x+pipe.width/4+(pipe.motion?.type==='rush'?pipePose(pipe).top.x:0);}
-export function level3PipeHits(pipe,bird,ground){
+export function level3PipeHits(pipe,bird,ground,ceiling=0){
   const pose=pipePose(pipe);
   return [[pose.top,true],[pose.bottom,false]].some(([post,up])=>{
     if(up&&pipe.noTop)return false;
     const dx=bird.x-pipe.x-pipe.width/2-post.x,dy=bird.y-post.y;
     const x=dx*Math.cos(post.angle)+dy*Math.sin(post.angle),y=-dx*Math.sin(post.angle)+dy*Math.cos(post.angle);
-    const length=pipeShaftLength(pipe,ground,up);
+    const length=pipeShaftLength(pipe,ground,up,ceiling);
     const nearX=clamp(x,-pipe.width/2,pipe.width/2),nearY=clamp(y,up?-length:0,up?0:length);
     return (x-nearX)**2+(y-nearY)**2<bird.radius**2;
   });

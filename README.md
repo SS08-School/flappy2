@@ -102,7 +102,7 @@ The top-right fullscreen sprite (the version inside the supplied mockup) or plai
 
 Switching tabs or apps does **not** pause a flight. Background timer ticks continue physics; if the browser freezes those callbacks, elapsed time is simulated before accepting input on return. Rendering stops while hidden. Time away cannot rescue a bird that would already have crashed.
 
-The supplied point recording has a PCM WAV runtime copy so mobile playback does not depend on Ogg decoding. Gestures also resume interrupted mobile audio contexts before applying a flap. High-density touch displays use a maximum 2x backing canvas (desktop remains up to 3x), reducing canvas pixel work by 56% compared with 3x. Sprite/world sizes, physics and the 240 FPS maximum are unchanged. Rendering reuses each level 3 pipe pose for both culling and drawing.
+The supplied point recording has a PCM WAV runtime copy so mobile playback does not depend on Ogg decoding. Gestures also resume interrupted mobile audio contexts before applying a flap. High-density touch displays use a maximum 1.5x backing canvas (desktop remains up to 3x), reducing canvas pixel work by 75% compared with 3x. Sprite/world sizes, physics and the 240 FPS maximum are unchanged. Rendering reuses each level 3 pipe pose for both culling and drawing.
 
 A visible physical press restores the game’s focus state even if the browser sends its focus event later. Ready-screen taps during the transition are retained and applied when the fade finishes. Flap impulses still apply inside the input handler at the event timestamp, independent of render rate.
 
@@ -119,7 +119,7 @@ with only its middle shortened.
 
 ## Reference measurements
 
-The game uses the same **384-native-pixel-high gameplay world** and ground at y=336 on every device. Only horizontal camera framing and a single uniform gameplay display scale change. Landscape width is capped at **16:10**, with centered side bars on wider displays; portrait uses the full screen height. Rotation refits the screen without pausing, restarting, moving the bird vertically, or refitting pipe geometry. Visible world width reaches 614.4 native pixels in landscape and follows the actual portrait ratio. The **288 × 384** reference still defines sprite and UI measurements; narrow-screen UI fits within 240 native units of width, and artwork is never stretched along one axis.
+The obstacle route uses the same **288 × 384** reference measurements and generation floor at y=336 on every device. Every sprite, including the bird, Tap tutorial and custom Back button, uses one common display scale: the smaller of viewport width/288 and height/384. Tall screens reveal extra sky and ground around the original route, with the outer ceiling and floor at the visible edges. Pipe heights, gaps, motion rails, speed and timing stay unchanged. Desktop landscape width is capped at **16:10**; phones fill their entire viewport in portrait and landscape. Extra-wide phones reveal more behind the bird while retaining the same approach distance ahead. Rotation refits the camera without pausing, restarting, moving the bird vertically or refitting obstacles. Artwork is never stretched along one axis or independently shrunk to fit the UI.
 
 Continue development on `main`. The `Flappy-Bird-Original-Mobile-Version-11-23-2026` branch preserves the original mobile version and must remain unchanged.
 
@@ -142,7 +142,7 @@ The skyline is stationary; ground and pipes move at the same speed. Day and nigh
 
 The ground scroll wraps at the atlas's 24-pixel pattern repeat, overlapping matching repeats in wider views to prevent seams. Touching the top edge ends control and triggers the hit/death fall, just like a pipe collision.
 
-The opening pipe has no spawn delay. Its initial distance is fixed using the 16:10 view, placing it exactly outside that view and farther offscreen in narrower windows. The first point arrives about 3.67 seconds into the run at every supported aspect ratio; later pipes follow every 1.3 seconds. Following pipes are queued a full spacing ahead of the shared start edge, so they always exist before entering the visible screen. Resizing preserves each pipe's distance from the bird.
+The opening pipe has no spawn delay. Its initial distance is fixed using the original 16:10 reference view, placing it offscreen in every supported view, including extra-wide phones. The first point arrives about 3.67 seconds into the run at every supported aspect ratio; later pipes follow every 1.3 seconds. Following pipes are queued a full spacing ahead of the shared start edge, so they always exist before entering the visible screen. Resizing preserves each pipe's distance from the bird.
 
 ## Difficulty levels
 
@@ -197,11 +197,20 @@ database files remain untouched.
 
 Portrait fills the actual viewport height, including pipe shafts and the ground;
 there are no separate decorative bands above/below a smaller game canvas. The
-landscape width is capped at 16:10. Gameplay uses one uniform display scale and
-the same 384-unit vertical physics space on every device. Narrow portrait UI is
-fitted separately so titles, scorecards and complete buttons remain on screen.
+desktop landscape width is capped at 16:10; phones fill their full landscape width.
+Gameplay and UI share one display scale based on the original 288 × 384 frame.
+The same 384-unit obstacle route remains centered in taller views, with extra sky
+and ground visible around it. The outer ceiling/floor follow the visible edges.
+The supplied [gameplay reference](https://www.youtube.com/watch?v=HzvpOtyJYGs)
+was checked around 0:02 and 0:05 for the common tutorial/player sprite scale;
+its older artwork is not imported.
 Mobile Account/fullscreen controls respect the top/side safe areas; Play,
 Leaderboard and ready Back sit close above the ground instead of being clipped.
+The official score digits also clear the reported top safe area plus an eight-CSS-
+pixel margin, rounded to the existing UI pixel grid. Safe-area-only changes update
+the HUD without recreating the canvas or resetting input timing. Touch
+devices use the supplied ground's exact sand color (`#ded895`) for the page
+background, including any bottom inset that iOS paints outside the canvas.
 The fullscreen sprite hides during active flights and falling, returning when the
 run ends only if the browser supports page fullscreen. Mobile rendering uses an
 opaque canvas capped at 1.5 backing pixels per

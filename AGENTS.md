@@ -67,10 +67,12 @@ that test data. Real authentication and database work are not authorized yet.
   AI-generated or third-party artwork. Source mockups may supply missing crops.
 - New sheet pixels are half the old sheet's size. Account for that when drawing
   new UI so existing sprite sizes do not change; align new UI to its pixel grid.
-- Preserve aspect-independent physics, timing, collision geometry and input
-  responsiveness. Support portrait and landscape with uniform scaling and a
-  maximum 16:10 landscape width. Tall portrait screens use their full height,
-  with fitted UI and unchanged physics/timing. No forced fullscreen on taps.
+- Preserve aspect-independent obstacle geometry, physics, timing and input
+  responsiveness. Use one common pixel scale for gameplay and UI. Desktop
+  landscape width is capped at 16:10; phones fill their viewport in either
+  orientation. Tall screens reveal additional sky/ground around the unchanged
+  obstacle route, with the outer ceiling/floor at the visible edges. No forced
+  fullscreen on taps.
 - Preserve the user's detailed mockup requirements in `docs/account-ui-spec.md`.
 - Do not reintroduce proposal powerups, health, extra game text or other removed
   mechanics. Do not alter unrelated gameplay while implementing assignment setup.

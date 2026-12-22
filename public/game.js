@@ -106,25 +106,30 @@ function paintControls() {
   });
 }
 function resize() {
-  const rect = $('game-frame').getBoundingClientRect(), next = viewportLayout(rect.width, rect.height);
-  if (view && view.frameWidth === rect.width && view.frameHeight === rect.height && view.dpr === renderDpr()) return;
-  // Keep sprite dialogs/buttons inside narrow portrait screens without changing
-  // the uniformly scaled gameplay camera, collision coordinates or timing.
-  const hudRatio=Math.min(1,next.width/240),hudWidth=next.width/hudRatio,hudHeight=next.height/hudRatio;
-  view = { ...next, hudRatio,hudWidth,hudHeight,dpr: renderDpr(), frameWidth: rect.width, frameHeight: rect.height };
+  const rect = $('game-frame').getBoundingClientRect(), next = viewportLayout(rect.width, rect.height,{uncapped:coarsePointer});
+  const safeTop=Math.max(0,$('safe-top-probe').getBoundingClientRect().height);
+  const scoreTop=scale=>safeTop>0?Math.max(18,Math.ceil((safeTop+8)/scale/2)*2):18;
+  if (view && view.frameWidth === rect.width && view.frameHeight === rect.height && view.dpr === renderDpr()) {
+    // Notch/status-bar changes can occur without resizing the viewport. Update
+    // the HUD only; do not recreate the canvas or touch the simulation clock.
+    view.scoreY=scoreTop(view.scale);gameUI?.resize(view.width,view.sceneHeight-METRICS.groundHeight,safeTop/view.scale);return;
+  }
+  // One scale for every sprite. Tall screens reveal sky/ground around the
+  // original obstacle route instead of enlarging the bird or shrinking the UI.
+  view = { ...next,scoreY:scoreTop(next.scale),dpr: renderDpr(), frameWidth: rect.width, frameHeight: rect.height };
   canvas.width = Math.round(view.pixelsWide * view.dpr); canvas.height = Math.round(view.pixelsHigh * view.dpr);
-  game.resize(view.width, view.height);
-  ui.style.width = `${hudWidth}px`; ui.style.height = `${hudHeight}px`;
+  game.resize(view.width, view.height,view.sceneHeight);
+  ui.style.width = `${view.width}px`; ui.style.height = `${view.sceneHeight}px`;
   // Scale UI layout before rasterization. A transformed parent resamples its
   // already-painted child canvases and softens their pixel edges.
-  ui.style.setProperty('--ui-scale', String(view.scale*hudRatio));
+  ui.style.setProperty('--ui-scale', String(view.scale));
   // UI shadows sit behind the foreground ground strip, as in the reference.
-  const hudGround=game.ground/hudRatio;
-  ui.style.clipPath = `inset(0px 0px ${METRICS.groundHeight/hudRatio}px 0px)`;
+  const hudGround=view.sceneHeight-METRICS.groundHeight;
+  ui.style.clipPath = `inset(0px 0px ${METRICS.groundHeight}px 0px)`;
   ui.style.setProperty('--buttons-y', `${coarsePointer?Math.floor((hudGround-78)/2)*2:hudGround-60}px`);
-  ui.style.setProperty('--buttons-gap', `${Math.max(8,Math.min(16,hudWidth-232))}px`);
+  ui.style.setProperty('--buttons-gap', `${Math.max(8,Math.min(16,view.width-232))}px`);
   ui.style.setProperty('--ready-back-y', `${coarsePointer?Math.floor((hudGround-32)/2)*2:hudGround-36}px`);
-  gameUI?.resize(hudWidth,hudGround);
+  gameUI?.resize(view.width,hudGround,safeTop/view.scale);
   paintControls();
   // Fullscreen/F11 and monitor changes can stall callbacks while the browser
   // replaces the canvas surface. Neither that stall nor the old frame deadline
@@ -133,7 +138,8 @@ function resize() {
   resetFrameTiming();
 }
 gameUI=createGameUI({onChange:updateControls,onHome:returnHome,onLeaderboard:prepareLeaderboard,focusGame:()=>canvas.focus({preventScroll:true}),unlockAudio:()=>audio.unlock(),onAccountSuccess:()=>audio.play('point'),onLogout:()=>{audio.stop();audio.play('die');}});
-new ResizeObserver(resize).observe($('game-frame'));
+const displayObserver=new ResizeObserver(resize);
+displayObserver.observe($('game-frame'));displayObserver.observe($('safe-top-probe'));
 resize();
 
 function showReady() {
@@ -392,32 +398,34 @@ function frame() {
   // the final device-pixel translation, leaving physics and timing untouched.
   const pipePixel = value => Math.round(value * factor) / factor;
   ctx.setTransform(factor, 0, 0, factor, 0, 0); ctx.imageSmoothingEnabled = false;
-  const width = game.width, ground = game.ground, ox = (view.hudWidth - METRICS.width) / 2, oy = (view.hudHeight - METRICS.height) / 2;
+  const width = game.width, ground = game.ground, ox = (width - METRICS.width) / 2, oy = game.cameraY;
+  const sceneGround=view.sceneHeight-METRICS.groundHeight,cameraOrigin=pipePixel(game.cameraY);
   const dark=screen!=='home'&&night;
   // The skyline never moves. Rasterize it once per size/day change instead of
   // repeatedly scaling overlapping atlas crops on every mobile refresh.
   if(loaded&&coarsePointer&&typeof OffscreenCanvas==='function'){
-    const key=`${canvas.width}:${canvas.height}:${dark}`;
+    const key=`${canvas.width}:${canvas.height}:${view.scale}:${dark}`;
     if(key!==backgroundKey){
       backgroundCache ||= new OffscreenCanvas(canvas.width,canvas.height);
       backgroundCache.width=canvas.width;backgroundCache.height=canvas.height;
       const backdrop=backgroundCache.getContext('2d',{alpha:false});
       backdrop.setTransform(factor,0,0,factor,0,0);backdrop.imageSmoothingEnabled=false;
-      drawBackground(backdrop,width,game.height,ground,dark);backgroundKey=key;
+      drawBackground(backdrop,width,view.sceneHeight,sceneGround,dark);backgroundKey=key;
     }
-    ctx.drawImage(backgroundCache,0,0,canvas.width,canvas.height,0,0,width,game.height);
-  }else drawBackground(ctx,width,game.height,ground,dark);
+    ctx.drawImage(backgroundCache,0,0,canvas.width,canvas.height,0,0,width,view.sceneHeight);
+  }else drawBackground(ctx,width,view.sceneHeight,sceneGround,dark);
+  ctx.save();ctx.translate(0,cameraOrigin);
   const pose = game.presentation();
   const upperOverlays=[];
   const drawLevel3Post=(pipe,post,up)=>{
     if(up&&pipe.noTop)return;
-    const length=pipeShaftLength(pipe,ground,up);
+    const length=pipeShaftLength(pipe,ground,up,game.ceiling);
     ctx.save();ctx.translate(pipePixel(pipe.x+pose.pipeOffset+pipe.width/2+post.x),pipePixel(post.y));ctx.rotate(post.angle);
     drawPipe(ctx,-pipe.width/2,up?-length:0,pipe.width,length,up);ctx.restore();
   };
   for (const pipe of game.pipes) {
     const shape = pipe.level === 3 ? pipePose(pipe,pose.pipeOffset) : null;
-    const bounds = pipe.level === 3 ? pipeBounds(pipe, ground, pose.pipeOffset,shape)
+    const bounds = pipe.level === 3 ? pipeBounds(pipe, ground, pose.pipeOffset,shape,game.ceiling)
       : { minX: pipe.x + pose.pipeOffset, maxX: pipe.x + pose.pipeOffset + pipe.width };
     if (bounds.maxX < 0 || bounds.minX > width) continue;
     if (pipe.level === 3) {
@@ -435,50 +443,53 @@ function frame() {
       // vertical movements shimmer. The excess shaft stays behind the ground
       // or above the viewport, while both caps share one device-pixel offset.
       ctx.save();ctx.translate(pipeX,pipePixel(center-pipe.gap/2));
-      drawPipe(ctx,0,-SPRITES.pipeTop.height,pipe.width,SPRITES.pipeTop.height,true);
+      const topLength=Math.max(SPRITES.pipeTop.height,Math.ceil(pipe.baseCenter+pipe.verticalMotion.amplitude-pipe.gap/2-game.ceiling));
+      const bottomLength=Math.max(SPRITES.pipeBottom.height,Math.ceil(ground-pipe.baseCenter+pipe.verticalMotion.amplitude-pipe.gap/2));
+      drawPipe(ctx,0,-topLength,pipe.width,topLength,true);
       ctx.translate(0,pipe.gap);
-      drawPipe(ctx,0,0,pipe.width,SPRITES.pipeBottom.height);
+      drawPipe(ctx,0,0,pipe.width,bottomLength);
       ctx.restore();continue;
     }
-    drawPipe(ctx, pipeX, 0, pipe.width, center - pipe.gap / 2, true);
+    drawPipe(ctx, pipeX, game.ceiling, pipe.width, center - pipe.gap / 2-game.ceiling, true);
     // Hide the shaft's final pixel beneath the foreground at every scale.
     drawPipe(ctx, pipeX, center + pipe.gap / 2, pipe.width, ground - center - pipe.gap / 2 + 1);
   }
   for(const [pipe,post] of upperOverlays)drawLevel3Post(pipe,post,true);
+  ctx.restore();
   if (loaded) {
     // Actual flaps reset flapElapsed, restarting the faster official wing cycle.
     const flying = game.state === 'playing';
     const wing = impact ? impact.wing : wingPose(flying ? flapElapsed : clock, flying, game.bird.vy);
     if (screen === 'home') {
       if(!gameUI.modalActive){
-        ctx.save();ctx.scale(view.hudRatio,view.hudRatio);
         drawSprite(ctx, 'title', ox + 55, oy + 86);
-        drawBird(ctx, ox + 144, oy + 164 + (reducedMotion ? 0 : idleBob(clock)), wing, 0, menuBird);ctx.restore();
+        drawBird(ctx, ox + 144, oy + 164 + (reducedMotion ? 0 : idleBob(clock)), wing, 0, menuBird);
       }
     } else {
-      ctx.save();ctx.scale(view.hudRatio,view.hudRatio);
-      if (!impact || (!reducedMotion && impact.elapsed < TIMING.headerDelay)) drawNumber(ctx, game.score, view.hudWidth / 2, 18);
+      if (!impact || (!reducedMotion && impact.elapsed < TIMING.headerDelay)) drawNumber(ctx, game.score, width / 2, view.scoreY);
       const readyOpacity = reducedMotion ? readyExitAge === null ? 1 : 0 : readyExitAge === null ? Math.min(1, readyAge / TIMING.readyIn) : Math.max(0, 1 - readyExitAge / TIMING.readyOut);
       if (readyOpacity > 0 && ['ready', 'playing'].includes(screen)) {
         ctx.save(); ctx.globalAlpha = readyOpacity;
-        drawSprite(ctx, 'ready', ox + 46, oy + 84); drawSprite(ctx, 'tutorial', ox + 87, oy + 156); ctx.restore();
+        drawSprite(ctx, 'ready', ox + 46, oy + 84);
+        // Extra-wide phones reveal scenery behind the bird. Keep at least the
+        // original 54px separation from the tutorial bird in that framing.
+        drawSprite(ctx, 'tutorial', Math.max(ox + 87,game.bird.x-3), oy + 156); ctx.restore();
       }
-      ctx.restore();
       birdTilt = impact ? impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).angle : game.state === 'ready' ? 0 : flapAngle(flapElapsed, game.bird.vy);
-      drawBird(ctx, game.bird.x, pose.birdY + (screen === 'ready' && !reducedMotion ? idleBob(clock) : 0), wing, birdTilt, runBird);
-      if (impact) {ctx.save();ctx.scale(view.hudRatio,view.hudRatio);renderResults(ox, oy);ctx.restore();}
+      drawBird(ctx, game.bird.x, cameraOrigin+pose.birdY + (screen === 'ready' && !reducedMotion ? idleBob(clock) : 0), wing, birdTilt, runBird);
+      if (impact) renderResults(ox, oy);
     }
     lastWing = wing;
   }
-  drawGround(ctx, width, ground, landDistance);
-  if (loaded && screen === 'home') {ctx.save();ctx.scale(view.hudRatio,view.hudRatio);drawSprite(ctx,'copyright',ox+81,ground/view.hudRatio+19);ctx.restore();}
+  drawGround(ctx, width, sceneGround, landDistance);
+  if (loaded && screen === 'home') drawSprite(ctx,'copyright',ox+81,sceneGround+19);
   if (impact) {
     ctx.save(); ctx.fillStyle = '#fff'; ctx.globalAlpha = impactPresentation(impact.elapsed, impact.startingAngle, reducedMotion).flash;
-    ctx.fillRect(0, 0, width, game.height); ctx.restore();
+    ctx.fillRect(0, 0, width, view.sceneHeight); ctx.restore();
   }
   if (sceneBlack > 0) {
     ctx.save(); ctx.fillStyle = '#000'; ctx.globalAlpha = sceneBlack;
-    ctx.fillRect(0, 0, width, game.height); ctx.restore();
+    ctx.fillRect(0, 0, width, view.sceneHeight); ctx.restore();
   }
 }
 requestAnimationFrame(frame);

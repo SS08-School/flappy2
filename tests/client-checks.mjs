@@ -5,7 +5,7 @@ import { Game, METRICS, PHYSICS, viewportLayout } from '../public/engine.mjs';
 import { LEVEL3_TEST_SCORE, createLevel3Chunk, pipePose, pipeShaftLength, pipeBounds, level3PipeHits } from '../public/difficulty.mjs';
 import { createChunkPrefetch } from '../public/chunk-prefetch.mjs';
 
-export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
+export async function createClient({ reducedMotion = true, width = 480, height = 640, dpr = 1, random = () => 0, coarsePointer = false, safeTop=0, fullscreenRequest, fullscreenExit, fullscreenEnabled, audio = { unlock() {}, stop() {}, play() {} } } = {}) {
   const elements = new Map(), frames = [], stored = new Map(), images = [], events = new Map(), windowEvents=new Map(),timers=new Map(),backgrounds=[];
   let rect = { width, height }, now = 0, document, focused = true;
   const selection={rangeCount:0,removeAllRanges(){this.rangeCount=0;}};
@@ -33,7 +33,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
       tagName:tag.toUpperCase(), hidden:/(?:^|\s)hidden(?:\s|$)/.test(attrs), events:{}, dataset:{},
       style:{ setProperty(key,value) { this[key]=value; } },
       addEventListener(type,fn) { this.events[type]=fn; },
-      getContext(type,options) { this.contextOptions ||= options; return this.context ||= makeContext(); }, getBoundingClientRect:()=>({left:0,top:0,right:rect.width,bottom:rect.height,...rect}),
+      getContext(type,options) { this.contextOptions ||= options; return this.context ||= makeContext(); }, getBoundingClientRect:()=>id==='safe-top-probe'?{height:safeTop}:{left:0,top:0,right:rect.width,bottom:rect.height,...rect},
       focus() { document.activeElement=this; }, setAttribute() {},
       click(){this.events.click?.({preventDefault(){}});},
     };
@@ -73,6 +73,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
   return {controller,elements,events,stored,images,timers,selection,backgrounds,rootStyle:document.documentElement.style,
+    setSafeTop(value){safeTop=value;controller.resize();},
     setFullscreen(active){document.fullscreenElement=active?document.documentElement:null;events.get('fullscreenchange')();},
     activeElement:()=>document.activeElement,
     tick(seconds,frameLag=0) { now+=seconds*1000; frames.shift()(now-frameLag*1000); },
@@ -313,10 +314,10 @@ export async function checkResponsiveClient() {
       assert.ok(Math.abs(center-width/2)<=width/game.width/2+1e-7, 'official UI remains horizontally centered within native pixel rounding');
     };
     centered([702,182]);
-    assert.ok(Math.abs(game.width/game.height-width/height)<1e-9,'game world follows the fitted frame aspect ratio');
-    const hudRatio=Math.min(1,game.width/240);
-    assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),game.ground/hudRatio-36,'ready Back stays above the ground at every ratio');
-    assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),game.ground/hudRatio-60);
+    assert.ok(Math.abs(game.width/game.sceneHeight-width/height)<1e-9,'camera follows the fitted frame aspect ratio');
+    const sceneGround=game.sceneHeight-48;
+    assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),sceneGround-36,'ready Back stays above the ground at every ratio');
+    assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),sceneGround-60);
     c.controller.prepareRun(); c.tick(.02); centered([584,116]);
     c.controller.flap(); game.score=33; game.hit(); game.end(); c.tick(.02); centered([0,516]);
     assert.equal(c.elements.get('play-controls').hidden,false,'replay remains available on each display shape');
@@ -347,12 +348,12 @@ export async function checkDeviceInvariantGameplay(){
       let state=seed;const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
       const view=viewportLayout(width,height),game=new Game({...view,random});game.start();game.score=LEVEL3_TEST_SCORE;game.activateLevel3();
       for(let i=0;i<12;i++)game.appendLevel3Chunk();
-      assert.equal(game.difficulty,3);assert.equal(game.height,384);assert.equal(game.ground,336);
+      assert.equal(game.difficulty,3);assert.equal(game.height,384);assert.equal(game.routeGround,336);
       const samples=[0,.137,1,4,8,13,21,34].map(time=>snapshot(game,time));
       expected ||= samples;assert.deepEqual(samples,expected,'pipe layout, motion and collision decisions depend on gameplay time, not device shape');
       game.bird.y=201;game.bird.vy=-123;const before=snapshot(game,1.3),queue=number(game.nextChunkX-game.bird.x),port={...game.lastExitPort};
       for(const [nextWidth,nextHeight] of shapes){
-        const next=viewportLayout(nextWidth,nextHeight);game.resize(next.width,next.height);
+        const next=viewportLayout(nextWidth,nextHeight);game.resize(next.width,next.height,next.sceneHeight);
         assert.equal(game.bird.y,201);assert.equal(game.bird.vy,-123);assert.equal(game.difficulty,3);
         assert.deepEqual(snapshot(game,1.3),before,'rotation changes only camera framing, including for moving gates and roofs');
         assert.equal(number(game.nextChunkX-game.bird.x),queue);assert.deepEqual(game.lastExitPort,port);
@@ -582,8 +583,8 @@ export async function checkMobileRendering(){
   assert.equal(c.elements.get('game').contextOptions.alpha,false,'the fully painted game does not request an unnecessary alpha surface');
   assert.equal(c.elements.get('game').height,1266,'canvas covers full portrait height, including the ground');
   const ui=c.elements.get('game-ui').style,uiScale=Number(ui['--ui-scale']);
-  assert.equal(uiScale,390/240,'portrait dialogs remain fitted to the available width');
-  const groundY=336*(844/384),playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
+  assert.equal(uiScale,390/288,'UI shares the original 288-pixel portrait scale with gameplay');
+  const groundY=844-48*uiScale,playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
   assert.ok(playBottom<groundY&&groundY-playBottom<20,'complete Play/Leaderboard buttons sit close above the lower ground edge');
   const backBottom=(parseFloat(ui['--ready-back-y'])+28)*uiScale;
   assert.ok(backBottom<groundY&&groundY-backBottom<10,'ready Back sits close to the lower ground edge');
@@ -599,6 +600,46 @@ export async function checkMobileRendering(){
   assert.equal(c.backgrounds.length,1,'rotation reuses a single bounded backdrop');
   assert.equal(background.context.renderCount,paintCount+2,'rotation rebuilds scenery for the new uniform scale');
   assert.equal(c.controller.game.height,384);
+}
+
+export async function checkUniformSpriteScale(){
+  for(const [width,height]of [[414,896],[390,844],[896,414],[844,390]]){
+    const c=await createClient({width,height,coarsePointer:true,dpr:2});c.controller.prepareRun();c.tick(.01);
+    const canvas=c.elements.get('game'),commands=canvas.context.commands;
+    const bird=commands.find(q=>q.kind==='image'&&q.args[2]===34&&q.args[3]===24);
+    const tutorial=commands.find(q=>q.kind==='image'&&q.args[0]===584&&q.args[1]===182);
+    assert.ok(bird&&tutorial,'player and supplied Tap Tap tutorial are visible');
+    const scale=Number(c.elements.get('game-ui').style['--ui-scale']);
+    assert.ok(Math.abs(bird.matrix[0]-scale*1.5)<1e-8);
+    assert.deepEqual(tutorial.matrix.slice(0,4),bird.matrix.slice(0,4),'tutorial and bird use exactly the same pixel scale');
+    assert.equal(bird.args[6],34);assert.equal(tutorial.args[6],114,'sprite dimensions stay in their original ratio');
+    const tutorialBirdX=tutorial.args[4]+57;
+    assert.ok(tutorialBirdX-c.controller.game.bird.x>=54-1e-7,'extra-wide framing keeps the player clear of the tutorial bird');
+    assert.equal(canvas.width,Math.round(width*1.5),'phones use their full landscape width, including beyond 16:10');
+    const game=c.controller.game;c.controller.flap();assert.ok(game.pipes[0].x>=game.width-1e-7,'first pipe is born offscreen even on extra-wide phones');
+    assert.ok(Math.abs(game.pipes[0].x-game.bird.x-PHYSICS.firstPipeDistance)<1e-7,'wider camera never changes first-pipe reaction time');
+  }
+}
+
+export async function checkSafeAreaScore(){
+  for(const [width,height] of [[414,896],[390,844],[896,414]]){
+    const c=await createClient({width,height,dpr:2,coarsePointer:true});
+    c.controller.prepareRun();c.controller.flap();
+    const canvas=c.elements.get('game'),scale=Number(c.elements.get('game-ui').style['--ui-scale']);
+    const scoreTop=()=>{const q=canvas.context.commands.find(q=>q.kind==='image'&&q.args[0]===992&&q.args[1]===120);assert.ok(q,'score uses the official digit crop');return(q.matrix[5]+q.args[5]*q.matrix[3])/1.5;};
+    c.tick(1/120);assert.ok(Math.abs(scoreTop()-18*scale)<1e-7,'screens without a cutout keep the original score position');
+    let writes=0;
+    for(const key of ['width','height']){let value=canvas[key];Object.defineProperty(canvas,key,{get:()=>value,set:next=>{writes++;value=next;}});}
+    for(const inset of [44,59,0]){
+      const game=c.controller.game,before={y:game.bird.y,vy:game.bird.vy,distance:game.distance,elapsed:game.elapsed};
+      c.setSafeTop(inset);
+      assert.deepEqual({y:game.bird.y,vy:game.bird.vy,distance:game.distance,elapsed:game.elapsed},before,'safe-area changes only reposition the HUD');
+      c.tick(1/120);
+      if(inset){assert.ok(scoreTop()>=inset+8-1e-7,'score clears the reported notch/status area plus a margin');assert.ok(scoreTop()<inset+8+2*scale,'position rounds upward to the existing UI pixel grid');}
+      else assert.ok(Math.abs(scoreTop()-18*scale)<1e-7,'rotation back to an unobstructed view restores the original position');
+    }
+    assert.equal(writes,0,'safe-area-only changes never recreate the canvas backing surface');
+  }
 }
 
 export async function checkMobileSelection(){

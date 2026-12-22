@@ -36,7 +36,7 @@ try{
   const audioProbe=new GameAudio();await audioProbe.ready;
   check(audioProbe.buffers.size===5,'browser decodes all five supplied sounds, including mobile-compatible point WAV');
   await audioProbe.context.close();
-  const frameBounds=$('game-frame').getBoundingClientRect(),displayScale=Math.min(frameBounds.height/384,frameBounds.width/240);
+  const frameBounds=$('game-frame').getBoundingClientRect(),displayScale=Math.min(frameBounds.height/384,frameBounds.width/288);
   if(new URLSearchParams(location.search).has('coarse'))check($('game').width===Math.round($('game-frame').getBoundingClientRect().width*Math.min(devicePixelRatio,1.5)),'touch display uses reduced-density gameplay canvas without changing UI scale');
   check(Math.abs(Number(getComputedStyle($('game-ui')).zoom)-displayScale)<.001,'UI layout fits narrow portrait screens without a resampled parent transform');
   check(getComputedStyle($('game-ui')).transform==='none','UI canvases avoid secondary transform filtering');

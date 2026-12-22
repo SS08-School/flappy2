@@ -173,14 +173,15 @@ export async function checkLevel2Rendering(){
       game.bird.y=game.pipeCenter(pipe);game.bird.vy=0;c.tick(1/240);
       const images=c.elements.get('game').context.commands.filter(q=>q.kind==='image'&&q.args[2]===52);
       const top=images.find(q=>q.args[0]===112),bottom=images.find(q=>q.args[0]===168);
-      const factor=top.matrix[0],topY=top.matrix[5]/factor+top.args[5]+top.args[7],bottomY=bottom.matrix[5]/factor+bottom.args[5];
+      const factor=top.matrix[0],camera=Math.round(game.cameraY*factor)/factor;
+      const topY=top.matrix[5]/factor+top.args[5]+top.args[7]-camera,bottomY=bottom.matrix[5]/factor+bottom.args[5]-camera;
       const center=game.pipeCenter(pipe,Math.max(0,game.accumulator));
       assert.ok(Math.abs(topY-(center-pipe.gap/2))<=.5/factor+1e-7,'cap follows the current subframe position to the nearest device pixel');
       assert.ok(Math.abs(bottomY-topY-LEVEL2_PHYSICS.gap)<1e-7,'both caps share one translation and retain the exact opening');
       assert.ok(Math.abs(top.matrix[5]-Math.round(top.matrix[5]))<1e-7,'sampling phase stays fixed on the device-pixel grid');
       assert.deepEqual(top.args.slice(0,4),[112,646,52,320],'upper source crop stays fixed throughout vertical motion');
       assert.deepEqual(bottom.args.slice(0,4),[168,646,52,320],'lower source crop stays fixed throughout vertical motion');
-      assert.ok(topY-320<=0&&bottomY+320>=game.ground,'complete shafts cover the ceiling and ground through the full rail');
+      assert.ok(topY-320<=game.ceiling&&bottomY+320>=game.ground,'complete shafts cover the ceiling and ground through the full rail');
       tops.push(topY);
     }
     const factor=c.elements.get('game').context.commands.find(q=>q.kind==='image'&&q.args[0]===112&&q.args[2]===52).matrix[0];

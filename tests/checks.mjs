@@ -58,7 +58,7 @@ export function checkEngine() {
   for (const [width, height] of [[1920,1080],[390,844],[844,390],[288,384],[2560,1080]]) {
     const view = viewportLayout(width, height);
     assert.ok(Math.abs(view.width * view.scale - view.pixelsWide) < .001);
-    assert.ok(Math.abs(view.height * view.scale - view.pixelsHigh) < .001);
+    assert.ok(Math.abs(view.sceneHeight * view.scale - view.pixelsHigh) < .001);
     assert.equal(view.height,METRICS.height);
     assert.ok(view.width>0&&view.width<=614.4+.001);
     assert.equal(view.pixelsHigh,height,'portrait uses the entire viewport height instead of letterboxing');

@@ -18,7 +18,7 @@ export async function checkBackgroundJoins() {
         const [sx,sy,sw,sh,dx,dy,dw,dh]=tiles[i].args;
         assert.equal(sw,dw,'background artwork is never stretched');
         assert.equal(sh,dh); assert.equal(sy,0);
-        assert.equal(dy,c.controller.game.ground-400);
+        assert.equal(dy,c.controller.game.sceneHeight-48-400);
         assert.ok(dx<=covered,'no uncovered tile edge');
         if(i) {
           const previous=tiles[i-1].args;

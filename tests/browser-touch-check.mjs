@@ -39,10 +39,24 @@ async function tap(id){
   const point=await evaluate(`(()=>{const e=document.getElementById(${JSON.stringify(id)}),r=e.getBoundingClientRect();if(e.hidden||e.disabled||!r.width||!r.height)throw Error('Not tappable: '+e.id);return{x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   await tapAt(point.x,point.y);
 }
+async function scoreTop(){
+  return evaluate(`(()=>{const c=document.getElementById('game'),r=c.getBoundingClientRect(),d=c.height/r.height,w=Math.ceil(70*d),h=Math.ceil(150*d),pixels=c.getContext('2d').getImageData(Math.floor((c.width-w)/2),0,w,h).data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(pixels[i]<80&&pixels[i+1]<80&&pixels[i+2]<80)return y/d;}return null;})()`);
+}
 const results=[];
 try{
   await command('Page.enable');
-  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true,screenWidth:390,screenHeight:844});
+  await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+    window.spriteScales={};
+    const draw=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+      if(this.canvas.id==='game'&&args.length===8){
+        const key=args[2]===34&&args[3]===24?'bird':args[0]===584&&args[1]===182&&args[2]===114&&args[3]===100?'tutorial':null;
+        if(key){const m=this.getTransform();spriteScales[key]={scale:Math.hypot(m.a,m.b),width:args[6],height:args[7]};}
+      }
+      return draw.call(this,image,...args);
+    };
+  `});
+  await command('Emulation.setDeviceMetricsOverride',{width:414,height:896,deviceScaleFactor:2,mobile:true,screenWidth:414,screenHeight:896});
   await command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   await command('Emulation.setFocusEmulationEnabled',{enabled:true});
   await command('Page.navigate',{url:base});
@@ -50,13 +64,15 @@ try{
   const layout=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return{background:getComputedStyle(document.body).backgroundImage,frame:[r.width,r.height],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],viewport:[innerWidth,innerHeight]};})()`);
   assert.deepEqual(layout.frame,layout.viewport,'portrait game canvas fills the actual viewport, without decorative top/bottom bands');
   assert.deepEqual(layout.scroll,layout.viewport,'portrait layout never adds page scrolling');
-  const controls=await evaluate(`(()=>{const a=document.getElementById('account-button').getBoundingClientRect(),p=document.getElementById('play-controls').getBoundingClientRect();return{account:a.top,play:p.bottom,ground:innerHeight*336/384};})()`);
+  assert.equal(await evaluate(`getComputedStyle(document.documentElement).backgroundColor`),'rgb(222, 216, 149)');
+  assert.equal(await evaluate(`getComputedStyle(document.body).backgroundColor`),'rgb(222, 216, 149)');results.push('iPhone portrait page fallback matches the ground sand color');
+  const controls=await evaluate(`(()=>{const a=document.getElementById('account-button').getBoundingClientRect(),p=document.getElementById('play-controls').getBoundingClientRect(),s=Number(getComputedStyle(document.getElementById('game-ui')).zoom);return{account:a.top,play:p.bottom,ground:innerHeight-48*s};})()`);
   assert.ok(controls.account>=0&&controls.account<20,'Account is near the top edge, not inset by portrait letterboxing');
   assert.ok(controls.play<controls.ground&&controls.ground-controls.play<20,'Play/Leaderboard sit near the actual lower ground edge with complete borders');results.push('Portrait fills the screen, edge controls fit, and no page scrolling occurs');
-  const safeAreas=await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}}).then(()=>true).catch(()=>false);
+  const safeAreas=await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:44,bottom:34,left:0,right:0}}).then(()=>true).catch(()=>false);
   if(safeAreas){
     const safeTop=await evaluate(`document.getElementById('account-button').getBoundingClientRect().top`);
-    assert.ok(safeTop>=59&&safeTop<75,'Account stays close to, but outside, an emulated iPhone top safe area');results.push('Account respects the iPhone top safe area');
+    assert.ok(safeTop>=44&&safeTop<60,'Account stays close to, but outside, an emulated iPhone top safe area');results.push('Account respects the iPhone top safe area');
   }
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT,Buffer.from(image.data,'base64'));}
   await evaluate(`Object.defineProperty(document,'fullscreenEnabled',{configurable:true,value:false});`);
@@ -75,6 +91,18 @@ try{
   await tap('login-button');await until(`document.getElementById('pixel-window').hidden`,'Native Login tap did not close');results.push('Native Login tap works');
   await tap('account-button');await tap('panel-back');assert.equal(await evaluate(`document.getElementById('pixel-window').hidden`),true);
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Play tap did not open Ready');
+  const scales=await evaluate(`(()=>{const c=document.getElementById('game'),b=document.getElementById('ready-back-art'),r=c.getBoundingClientRect();return{...spriteScales,ui:Number(getComputedStyle(document.getElementById('game-ui')).zoom),dpr:c.width/r.width,back:b.getBoundingClientRect().width/(b.width*2)};})()`);
+  assert.ok(Math.abs(scales.bird.scale-scales.tutorial.scale)<.001,'player and tutorial bird share the same raster scale');
+  assert.ok(Math.abs(scales.bird.scale-scales.ui*scales.dpr)<.001,'DOM buttons and canvas sprites share one display scale');
+  assert.ok(Math.abs(scales.back-scales.ui)<.001,'Back preserves the custom sheet 1:2 conversion and common display scale');
+  results.push('Bird, Tap tutorial and Back retain their original relative pixel sizes');
+  if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT.replace('.png','-ready.png'),Buffer.from(image.data,'base64'));}
+  if(safeAreas){
+    assert.ok(await scoreTop()>=52,'iPhone 11 score clears its 44px top safe area plus margin');
+    await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}});
+    for(let i=0;i<40&&await scoreTop()<67;i++)await wait(50);
+    assert.ok(await scoreTop()>=67,'a changed notch inset repositions the score even at the same viewport size');results.push('Score clears iPhone 11 and larger cutouts, including live inset changes');
+  }
   await tap('ready-back');await until(`!document.getElementById('account-button').hidden&&!document.getElementById('play-button').disabled`,'Native Ready Back tap did not return home');results.push('Native Play and Back taps work');
   await tap('leaderboard-button');await until(`!document.getElementById('leaderboard-scroll').hidden&&!document.getElementById('panel-back').disabled`,'Native leaderboard tap failed');results.push('Native leaderboard tap works');
   const board=await evaluate(`(()=>{const r=document.getElementById('leaderboard-scroll').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*.8,end:r.y+r.height*.25};})()`);
@@ -82,6 +110,9 @@ try{
   for(let i=1;i<=12;i++){await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:board.x,y:board.y+(board.end-board.y)*i/12,id:1}]});await wait(20);}
   await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(300);
   assert.ok(await evaluate(`document.getElementById('leaderboard-scroll').scrollTop>0`),'Native finger swipe did not scroll');results.push('Native finger swipe scrolls leaderboard');
+  await tap('account-button');await until(`!document.getElementById('logout-button').hidden`,'Notch-safe Account button was covered by the leaderboard');
+  await tap('panel-back');await until(`!document.getElementById('leaderboard-scroll').hidden`,'Account Back did not return to the leaderboard');
+  assert.ok(await evaluate(`document.getElementById('leaderboard-scroll').scrollTop>0`),'Account detour lost the leaderboard position');results.push('Notch-safe Account/leaderboard navigation stays tappable');
   await tap('panel-back');await until(`!document.getElementById('play-button').disabled&&!document.getElementById('play-controls').hidden`,'Board Back tap failed');
   await evaluate(`window.fullscreenProbe={calls:0,error:null,changes:[]};const nativeFullscreen=document.documentElement.requestFullscreen;document.documentElement.requestFullscreen=function(...args){fullscreenProbe.calls++;return nativeFullscreen.apply(this,args).catch(error=>{fullscreenProbe.error=error.message;throw error;});};document.addEventListener('fullscreenchange',()=>fullscreenProbe.changes.push(!!document.fullscreenElement));`);
   await tap('fullscreen-button');await wait(300);
@@ -102,14 +133,15 @@ try{
   await until(`!document.getElementById('play-controls').hidden&&!document.getElementById('play-button').disabled`,'Run did not finish');
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Replay failed');results.push('Native Replay tap works');
   await command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:3,mobile:true,screenWidth:844,screenHeight:390});
-  await until(`Math.abs(document.getElementById('game-frame').getBoundingClientRect().width-624)<1`,'Landscape did not refit to the 16:10 maximum');
+  await until(`Math.abs(document.getElementById('game-frame').getBoundingClientRect().width-844)<1`,'Phone landscape did not fill the screen width');
   const landscape=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return[r.width,r.height,r.top,document.getElementById('ready-back').hidden];})()`);
-  assert.deepEqual(landscape,[624,390,0,false],'rotation retains Ready, full height, and the landscape width cap');results.push('Phone rotation refits to 16:10 landscape without resetting the screen');
+  assert.deepEqual(landscape,[844,390,0,false],'rotation retains Ready and fills the entire phone viewport');results.push('Phone rotation fills landscape without side bars or resetting the screen');
   if(safeAreas){
     await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:21,left:59,right:59}});
     const leftInset=await evaluate(`document.getElementById('ready-back').getBoundingClientRect().left-document.getElementById('game-frame').getBoundingClientRect().left`);
-    assert.ok(leftInset>0&&leftInset<8,'landscape side bars already clear the notch, so Back does not get a duplicate safe-area margin');results.push('Landscape controls stay near frame edges without duplicate safe-area padding');
+    assert.ok(leftInset>=59&&leftInset<69,'full-width landscape Back clears the phone notch with a small margin');results.push('Landscape controls clear the notch without side bars');
   }
+  if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT.replace('.png','-landscape.png'),Buffer.from(image.data,'base64'));}
   const clicks=await evaluate('touchClicks');assert.ok(clicks.length>0&&clicks.every(event=>event.trusted),'Button actions must come from trusted browser clicks');
   console.log(JSON.stringify({passed:results,trustedClicks:clicks.length}));
 }finally{

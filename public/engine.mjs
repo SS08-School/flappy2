@@ -1,24 +1,31 @@
 // Native-pixel measurements from the supplied v1.3 gameplay reference.
 import { LEVEL2_TEST_SCORE, LEVEL3_TEST_SCORE, LEVEL3_PIPE_SPEED, Level3Director, createLevel3Chunk, pipePose, level3PipeHits, pipeBounds, pipeScoreX, triangle } from './difficulty.mjs';
 export const METRICS = { width: 288, height: 384, maxAspectRatio: 16 / 10, groundHeight: 48, birdWidth: 34, birdHeight: 24, pipeWidth: 52 };
-const birdX = width => 90 + (width - METRICS.width) * .3;
+const referenceBirdX = width => 90 + (width - METRICS.width) * .3;
 const maxWorldWidth = METRICS.height * METRICS.maxAspectRatio;
-export const PHYSICS = { speed: 120, spacing: 156, gap: 100, gravity: 1100, flap: -330, firstPipeDistance: maxWorldWidth - birdX(maxWorldWidth), step: 1 / 60 };
+const firstPipeDistance=maxWorldWidth-referenceBirdX(maxWorldWidth);
+// Extra-wide phones reveal more of the world behind the bird. The visible
+// approach distance and the first pipe's offscreen arrival stay unchanged.
+const birdX=width=>Math.max(referenceBirdX(width),width-firstPipeDistance);
+export const PHYSICS = { speed: 120, spacing: 156, gap: 100, gravity: 1100, flap: -330, firstPipeDistance, step: 1 / 60 };
 export const LEVEL2_PHYSICS = { gap:108, minCenter:100, maxCenter:236, speed:36 };
 
-export function viewportLayout(width, height) {
-  const pixelsWide=Math.max(1,Math.min(width,height*METRICS.maxAspectRatio));
+export function viewportLayout(width, height, { uncapped=false }={}) {
+  const pixelsWide=Math.max(1,uncapped?width:Math.min(width,height*METRICS.maxAspectRatio));
   const pixelsHigh=Math.max(1,height);
-  const scale=pixelsHigh/METRICS.height;
-  return {scale,width:pixelsWide/scale,height:METRICS.height,pixelsWide,pixelsHigh};
+  const scale=Math.min(pixelsHigh/METRICS.height,pixelsWide/METRICS.width);
+  return {scale,width:pixelsWide/scale,height:METRICS.height,sceneHeight:pixelsHigh/scale,pixelsWide,pixelsHigh};
 }
 
 export class Game {
-  constructor({ width = METRICS.width, height = METRICS.height, random = Math.random, onEvent = () => {}, chunkPrefetch = null } = {}) {
-    this.width = Math.max(1,Math.min(maxWorldWidth,width)); this.height = METRICS.height; this.random = random; this.onEvent = onEvent;
+  constructor({ width = METRICS.width, height = METRICS.height, sceneHeight=METRICS.height, random = Math.random, onEvent = () => {}, chunkPrefetch = null } = {}) {
+    this.width = Math.max(1,width); this.height = METRICS.height;this.sceneHeight=Math.max(METRICS.height,sceneHeight); this.random = random; this.onEvent = onEvent;
     this.chunkPrefetch=chunkPrefetch;this.reset();
   }
-  get ground() { return this.height - METRICS.groundHeight; }
+  get routeGround(){return this.height-METRICS.groundHeight;}
+  get cameraY(){return(this.sceneHeight-this.height)/2;}
+  get ceiling(){return-this.cameraY;}
+  get ground() { return this.routeGround+this.cameraY; }
   get pipeStartX() { return this.bird.x + PHYSICS.firstPipeDistance; }
   get speed() { return this.difficulty === 3 ? LEVEL3_PIPE_SPEED : PHYSICS.speed; }
   reset() {
@@ -33,11 +40,11 @@ export class Game {
     this.level3Director = null;
     this.pendingChunk=null;this.chunkPrefetch?.reset();
   }
-  resize(width, height) {
-    // Only the horizontal camera framing changes with device shape.
-    // Keep every vertical position, collision opening and rail unchanged.
+  resize(width, height, sceneHeight=METRICS.height) {
+    // Camera edges may reveal more sky/ground. Obstacle coordinates, openings,
+    // motion rails, velocities and the bird's current position stay unchanged.
     const oldX=this.bird.x;
-    this.width=Math.max(1,Math.min(maxWorldWidth,width));
+    this.width=Math.max(1,width);this.sceneHeight=Math.max(METRICS.height,sceneHeight);
     this.bird.x=birdX(this.width);
     const shift=this.bird.x-oldX;
     if(this.nextChunkX!==null)this.nextChunkX+=shift;
@@ -51,7 +58,7 @@ export class Game {
     // Preview the unsimulated fraction using the same arc as committed steps.
     const remainder = Math.max(0, Math.min(PHYSICS.step, this.accumulator));
     return {
-      birdY: Math.max(this.bird.radius, Math.min(this.ground - this.bird.radius,
+      birdY: Math.max(this.ceiling+this.bird.radius, Math.min(this.ground - this.bird.radius,
         this.bird.y + this.bird.vy * remainder + PHYSICS.gravity * remainder * (remainder + PHYSICS.step) / 2)),
       pipeOffset: this.state === 'playing' ? -this.speed * remainder : 0,
     };
@@ -65,7 +72,7 @@ export class Game {
     const margin = 50;
     let center=level===2?(LEVEL2_PHYSICS.minCenter+LEVEL2_PHYSICS.maxCenter)/2:undefined;
     for(let attempt=0;level!==2&&attempt<8;attempt++){
-      center = margin + PHYSICS.gap / 2 + this.random() * (this.ground - margin * 2 - PHYSICS.gap);
+      center = margin + PHYSICS.gap / 2 + this.random() * (this.routeGround - margin * 2 - PHYSICS.gap);
       if(this.classicCenters.every(y=>Math.abs(y-center)>=16))break;
     }
     this.classicCenters.push(center);if(this.classicCenters.length>2)this.classicCenters.shift();
@@ -109,17 +116,17 @@ export class Game {
     if(!this.pendingChunk){
       const last=this.pipes.at(-1),id=this.chunkSerial;
       this.level3Director ||= new Level3Director(this.random);
-      let entryCenter=this.lastExitCenter ?? last?.center ?? this.ground/2;
+      let entryCenter=this.lastExitCenter ?? last?.center ?? this.routeGround/2;
       if(id===0&&last&&last.level!==3){
         // Plan the handoff at the last pair's future crossing height, not its
         // offscreen spawn height. Stage 2 keeps moving while stage 3 is queued.
         const crossing=Math.max(0,(last.x+last.width/4-this.bird.x)/PHYSICS.speed);
         const center=this.pipeCenter(last,crossing);
-        entryCenter=center+(center<this.ground/2?40:-40);
+        entryCenter=center+(center<this.routeGround/2?40:-40);
       }
       this.pendingChunk={distance:this.distance,birdX:this.bird.x,options:{
         x: this.nextChunkX ?? Math.max(this.pipeStartX, last ? last.x + PHYSICS.spacing + 16 : this.pipeStartX),
-        ground: this.ground, entryCenter,
+        ground: this.routeGround, entryCenter,
         entryPort: this.lastExitPort,
         previousKind: this.lastChunkKind, id, random: this.random, width: METRICS.pipeWidth,
         kind: this.level3Director.next(id),
@@ -191,8 +198,8 @@ export class Game {
     // the original semi-implicit 60 Hz arc for a full fixed step.
     this.bird.y += this.bird.vy * dt + PHYSICS.gravity * dt * (dt + PHYSICS.step) / 2;
     this.bird.vy += PHYSICS.gravity * dt;
-    if (this.state === 'playing' && this.bird.y - this.bird.radius <= 0) {
-      this.bird.y = this.bird.radius; this.hit();
+    if (this.state === 'playing' && this.bird.y - this.bird.radius <= this.ceiling) {
+      this.bird.y = this.ceiling+this.bird.radius; this.hit();
     }
     if (this.state === 'playing') {
       const delta = this.speed * dt;
@@ -220,7 +227,7 @@ export class Game {
       }
       for (const pipe of this.pipes) {
         const r = this.bird.radius;
-        const collision = pipe.level === 3 ? level3PipeHits(pipe, this.bird, this.ground)
+        const collision = pipe.level === 3 ? level3PipeHits(pipe, this.bird, this.ground,this.ceiling)
           : this.bird.x + r > pipe.x && this.bird.x - r < pipe.x + pipe.width && (this.bird.y - r < pipe.center - pipe.gap / 2 || this.bird.y + r > pipe.center + pipe.gap / 2);
         if (collision) {
           this.hit(); break;
@@ -230,7 +237,7 @@ export class Game {
         }
       }
       this.pipes = this.pipes.filter(pipe => pipe.level === 3
-        ? pipeBounds(pipe, this.ground).maxX > 0 : pipe.x > -METRICS.pipeWidth);
+        ? pipeBounds(pipe, this.ground,0,undefined,this.ceiling).maxX > 0 : pipe.x > -METRICS.pipeWidth);
     }
     if (this.bird.y + this.bird.radius >= this.ground) {
       if (this.state === 'playing') this.hit();
