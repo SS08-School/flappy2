@@ -68,3 +68,36 @@ export async function checkAccountSounds(){
   assert.equal(f.stats().unlocks,5,'audio unlock runs inside each accepted submit/logout gesture');
   return 'Account audio: point once on successful registration/login, die on logout, silent failures and gesture-time unlock passed.';
 }
+
+export async function checkAccountNavigation(){
+  const f=await fixture(),account=()=>f.el('account-button').events.click(),back=()=>f.el('panel-back').events.click();
+  account();assert.equal(f.el('account-form').hidden,false);
+  account();assert.equal(f.app.modalActive,false,'Account toggles the registration panel closed');
+  await f.model.register('BirdTester','demo','demo');
+  account();assert.equal(f.el('logout-button').hidden,false);
+  account();assert.equal(f.app.modalActive,false,'username button toggles the profile closed');
+  f.app.openLeaderboard();f.el('leaderboard-scroll').scrollTop=210;
+  account();assert.equal(f.el('logout-button').hidden,false);
+  back();assert.equal(f.el('leaderboard-scroll').hidden,false,'Back restores the board immediately');
+  assert.equal(f.el('leaderboard-scroll').scrollTop,210,'account detour preserves board position');
+  account();account();assert.equal(f.el('leaderboard-scroll').hidden,false,'Account toggles back to the board');
+  assert.equal(f.el('leaderboard-scroll').scrollTop,210);
+  assert.deepEqual(f.homes,[],'account detours do not trigger a home scene or fade');
+  assert.deepEqual(f.sounds,[],'account detours do not play transition sounds');
+  f.app.close();account();back();assert.equal(f.app.modalActive,false,'scene reset discards the previous account origin');
+  f.app.openLeaderboard();assert.equal(f.el('leaderboard-scroll').scrollTop,0,'a fresh board visit still starts at the top');
+
+  const registration=await fixture();registration.app.openLeaderboard();registration.el('leaderboard-scroll').scrollTop=170;
+  registration.el('account-button').events.click();
+  registration.el('account-user').value='BirdPilot';registration.el('account-pass').value=registration.el('account-confirm').value='demo';
+  await registration.el('account-form').events.submit({preventDefault(){}});registration.finishSuccess();
+  assert.equal(registration.el('leaderboard-scroll').hidden,false,'successful registration returns to its originating board');
+  assert.equal(registration.el('leaderboard-scroll').scrollTop,170);
+  assert.deepEqual(registration.sounds,['point']);assert.deepEqual(registration.homes,[]);
+  registration.el('account-button').events.click();registration.el('logout-button').events.click();
+  assert.equal(registration.app.modalActive,false,'logout always leaves the panel');
+  assert.equal(registration.homes.length,1,'logout still returns home');
+  registration.el('account-button').events.click();registration.el('panel-back').events.click();
+  assert.equal(registration.app.modalActive,false,'logout cannot leave a stale leaderboard return');
+  return 'Account navigation: toggles, immediate leaderboard return, preserved scroll, success return and reset/logout history passed.';
+}

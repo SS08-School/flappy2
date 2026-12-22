@@ -10,6 +10,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   let kind=null,width=134,height=92,worldWidth=288,ground=336,ready=false;
   let message='',busy=false,success=false,closeTimer=null,generation=0,lastSecond=-1,lastBlink=-1,lastSync='',currentScreen='home';
   let buttonKey='',staticButtonsPainted=false,boardWeek=null;
+  let returnBoardScroll=null;
   const place=(element,x,y,w,h)=>{Object.assign(element.style,{left:`${x*2}px`,top:`${y*2}px`});if(w!==undefined)element.style.width=`${w*2}px`;if(h!==undefined)element.style.height=`${h*2}px`;};
   const clearFields=()=>{for(const input of fields){input.value='';input.disabled=false;}};
   const fieldGeometry=()=>{const x=width<130?60:Math.max(73,Math.floor(width*.52));return{x,width:width-x-5};};
@@ -57,9 +58,16 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
     layout();onChange();
   }
   function close(){
+    returnBoardScroll=null;
     if(!kind)return;
     generation++;clearTimeout(closeTimer);kind=null;panel.hidden=true;busy=false;success=false;
     clearFields();fields.forEach(input=>input.blur());onChange();focusGame();
+  }
+  function backFromAccount(){
+    const previousScroll=returnBoardScroll;returnBoardScroll=null;
+    if(previousScroll===null){close();return;}
+    fields.forEach(input=>input.blur());
+    open('leaderboard');scroll.scrollTop=previousScroll;paint();
   }
   function paint(){
     if(!ready||!kind)return;
@@ -125,14 +133,18 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
       const result=await (action==='login'?model.login(fields[0].value,fields[1].value):model.register(fields[0].value,fields[1].value,fields[2].value));
       if(token!==generation)return;
       message=result||'SUCCESS!';success=!result;
-      if(success){onAccountSuccess();fields.forEach(input=>{input.disabled=true;input.blur();});buttonArt();closeTimer=setTimeout(()=>{if(token===generation)close();},1000);}
+      if(success){onAccountSuccess();fields.forEach(input=>{input.disabled=true;input.blur();});buttonArt();closeTimer=setTimeout(()=>{if(token===generation)backFromAccount();},1000);}
     }catch{if(token===generation)message='PLEASE TRY AGAIN';}
     finally{if(token===generation){busy=false;el('login-button').disabled=el('register-button').disabled=success;paint();onChange();}}
   }
-  el('account-button').addEventListener('click',()=>open(model.current?'profile':'account'));
+  el('account-button').addEventListener('click',()=>{
+    if(kind==='account'||kind==='profile'){backFromAccount();return;}
+    returnBoardScroll=kind==='leaderboard'?scroll.scrollTop:null;
+    open(model.current?'profile':'account');
+  });
   el('ready-back').addEventListener('click',()=>{if(currentScreen==='ready')onHome();});
   el('leaderboard-button').addEventListener('click',onLeaderboard);
-  el('panel-back').addEventListener('click',()=>kind==='leaderboard'?onHome():close());
+  el('panel-back').addEventListener('click',()=>kind==='leaderboard'?onHome():backFromAccount());
   el('logout-button').addEventListener('click',()=>{unlockAudio();model.logout();close();onHome({immediate:true,silent:true});onLogout();});
   el('login-button').addEventListener('click',()=>submit('login'));
   form.addEventListener('submit',event=>{event.preventDefault();return submit('register');});
@@ -150,7 +162,7 @@ export function createGameUI({ onChange, onHome, onLeaderboard, focusGame, unloc
   track.addEventListener('pointermove',event=>{if(drag)scroll.scrollTop=drag.top+(event.clientY-drag.y)/drag.travel*drag.range;});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])track.addEventListener(name,()=>{drag=null;});
   return {
-    model,close,openLeaderboard:()=>open('leaderboard'),get modalActive(){return Boolean(kind);},
+    model,close,openLeaderboard:()=>{returnBoardScroll=null;open('leaderboard');},get modalActive(){return Boolean(kind);},
     load(){ready=true;layout();},resize:layout,
     sync({loaded,screen,busy:transition}){
       currentScreen=screen;

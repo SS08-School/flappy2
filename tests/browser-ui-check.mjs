@@ -33,6 +33,8 @@ try{
   check($('play-controls').hidden,'home controls hidden under account panel');
   const fields=$('pixel-window-art').getContext('2d').getImageData(0,0,$('pixel-window-art').width,$('pixel-window-art').height);
   check(fields.data.some(byte=>byte!==0),'supplied account panel rendered');
+  $('account-button').click();check($('pixel-window').hidden,'Account toggles its registration panel closed');
+  $('account-button').click();check(!$('account-form').hidden,'Account reopens registration');
   if(stage==='account'){report();}else{
     fill('account-user','Bird Tester');fill('account-pass','Demo123');fill('account-confirm','Demo123');
     const typed=new KeyboardEvent('keydown',{code:'KeyW',key:'w',bubbles:true,cancelable:true});$('account-user').dispatchEvent(typed);
@@ -80,6 +82,13 @@ try{
       let yellow=false;for(let i=0;i<pixels.length;i+=4)if(pixels[i]===255&&pixels[i+1]===228&&pixels[i+2]===0){yellow=true;break;}
       check(yellow,'logged-in completed run appears in yellow');
       scroll.scrollTop=200;scroll.dispatchEvent(new Event('scroll'));check(scroll.scrollTop>0,'leaderboard scrolls');
+      const boardScroll=scroll.scrollTop,beforeAccount=sounds.length;
+      $('account-button').click();check(!$('logout-button').hidden,'Account opens the profile from the leaderboard');
+      $('panel-back').click();check(!scroll.hidden&&$('play-controls').hidden&&$('game-ui').style.opacity==='1','account Back restores leaderboard immediately without fading');
+      check(scroll.scrollTop===boardScroll,'account Back preserves leaderboard position');
+      $('account-button').click();$('account-button').click();
+      check(!scroll.hidden&&scroll.scrollTop===boardScroll,'Account toggles directly back to the leaderboard');
+      check(sounds.length===beforeAccount,'leaderboard account detours have no transition sound');
       $('panel-back').click();await until(()=>!$('play-button').disabled&&!$('play-controls').hidden,'board Back did not finish');
       $('leaderboard-button').click();await until(()=>!$('leaderboard-scroll').hidden&&!$('panel-back').disabled,'board reopen');
       check(scroll.scrollTop===0,'reopening resets leaderboard scroll');

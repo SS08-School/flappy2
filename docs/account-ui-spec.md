@@ -27,6 +27,10 @@ New UI spacing, button widths and text centering must follow the pixel grid.
 - Register logs in immediately, centers “Success!” for one second, then closes.
   Center “Username taken!” if a duplicate exists in the current page session.
 - Logged-in top button shows the username and grows to fit on the pixel grid.
+- Account/username toggles its open panel closed. When opened from the leaderboard,
+  Back or the same top button restores that board and its scroll position instantly,
+  without a fade or sound. Successful registration/login returns there too after
+  Success. A fresh leaderboard visit still starts at the top. Logout returns home.
 - Profile shows username, flights, high score, weekly top 10/5/1 counters. Account
   numeric display may reach seven digits. Back closes; Logout immediately logs
   out and returns home. Account UI has no black fade; hide home buttons.

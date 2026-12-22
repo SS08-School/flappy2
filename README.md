@@ -60,6 +60,10 @@ case-insensitive for registration and login; passwords and confirmation are
 case-sensitive. Passwords display as
 asterisks. Registration logs in, shows Success for one second and closes the
 panel. The username button opens statistics; Logout immediately returns home.
+Clicking Account/your username again closes its panel. If opened from the
+leaderboard, Back or that same button returns to the board instantly and keeps
+your scroll position. Closing and freshly reopening the board still starts at
+the top.
 Passwords are never sent to the server or stored in browser storage. A temporary
 SHA-256 verifier exists only in page memory for this demo, not real authentication.
 
