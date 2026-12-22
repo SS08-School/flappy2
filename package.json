@@ -1,9 +1,9 @@
 {
-  "name": "flabby-bird",
+  "name": "flappybirdversus",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Original Flappy Bird gameplay adapted for widescreen with the uploaded official sprite sheet.",
+  "description": "Flappy Bird Versus, a responsive fangame using the supplied sprite sheets and sounds.",
   "engines": {
     "node": ">=18.0.0"
   },

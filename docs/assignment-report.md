@@ -8,6 +8,14 @@ Repository: https://github.com/SS08-School/flappy2
 
 Repository visibility and collaborator access: group member to confirm.
 Vercel project and deployed URL: group member to record.
+Requested public name: Flappy Bird Versus. Requested Vercel project/address:
+`flappybirdversus` / `https://flappybirdversus.vercel.app`, pending account
+connection, availability and successful deployment. Use only free Hobby hosting
+for this personal, non-commercial school project; no credit card or paid service.
+Publishing preparation checks passed locally: Vercel adapter page/worker/binary
+delivery, static-server and supplied-asset integrity, temporary-account rules,
+menu caching, account sounds and the updated tab/app name. Vercel account access
+is not yet connected; no public deployment has been claimed.
 
 ## Stage verification record
 

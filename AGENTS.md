@@ -46,6 +46,23 @@ that test data. Real authentication and database work are not authorized yet.
 
 # Game and asset constraints
 
+## Service and data constraints
+
+- Use free plans only. Never enter credit card details, enable paid features or
+  subscribe to paid APIs/services. Free public APIs are allowed; keep any API
+  keys on the server in environment variables.
+- Use Vercel Hobby only for this personal, non-commercial school project.
+- Keep keys, passwords and database URLs in environment variables and a local
+  ignored `.env`, never tracked files. `.env.example` may contain placeholders.
+- Do not add file-upload features. Reference images by URL, including the
+  existing supplied images served from the repository's static asset URLs.
+- Do not collect sensitive personal data such as home addresses, phone numbers,
+  payment information or health information.
+- Use fake test credentials; never use a real password to test another group's
+  application.
+
+## Game behavior
+
 - Use the uploaded official sprite sheet and the user's modified sheet only. No
   AI-generated or third-party artwork. Source mockups may supply missing crops.
 - New sheet pixels are half the old sheet's size. Account for that when drawing

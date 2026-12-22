@@ -1,4 +1,4 @@
-# Flappy Bird — v1.3 reference build
+# Flappy Bird Versus
 
 Flappy Bird v1.3 movement and graphics based on the [supplied gameplay reference](https://www.youtube.com/watch?v=8nJhk_u4krI), using the uploaded official sprite sheet and supplied sound effects. The menu and every run independently choose an official yellow, blue or red bird. Difficulty level 3 randomly selects frame-traced video chunks. Recording watermarks are omitted.
 
@@ -19,6 +19,13 @@ for earlier imports. Project rules and the proposal are in [AGENTS.md](AGENTS.md
 
 One group member must import `SS08-School/flappy2` into their Vercel account,
 create the project from `main`, and add the remaining repository collaborators.
+Use `flappybirdversus` as the Vercel project name. The intended address is
+`https://flappybirdversus.vercel.app`, subject to availability and deployment.
+The repository stays named `flappy2`; the browser tab and installed app use
+Flappy Bird Versus. The existing in-game logo stays as supplied until the user
+uploads their revised artwork.
+Follow [the free-plan publishing steps](docs/deploy.md). No credit card, paid
+service, API secret or environment variable is needed for this temporary demo.
 The checked-in `vercel.json` uses `public` as the static output and routes other
 requests through `api/index.js`, which re-exports the root server handler. The
 function bundle explicitly includes `public/**` for the server's file reads.
