@@ -44,12 +44,14 @@ export async function checkScoreDigits() {
     return String(digit);
   };
   const c=await createClient(); c.controller.prepareRun();
+  let expectedBest=0;
   for (const score of [33,2,9,0,1,4,5,6,7,8,23,39,99,1234567890]) {
     c.controller.game.start(); c.controller.game.score=score; c.controller.game.hit(); c.controller.game.end(); c.tick(.02);
     const digits=c.elements.get('game').context.commands.filter(command=>command.kind==='image'&&command.args[3]===20&&command.args[5]===165);
     assert.equal(digits.map(identify).join(''),String(score),`${score} renders as its actual digits on the scorecard`);
     const best=c.elements.get('game').context.commands.filter(command=>command.kind==='image'&&command.args[3]===20&&command.args[5]===207);
-    assert.equal(best.map(identify).join(''),String(score),'signed-out BEST shows only this run, never an earlier guest score');
+    expectedBest=Math.max(expectedBest,score);
+    assert.equal(best.map(identify).join(''),String(expectedBest),'guest BEST remains the highest score in this page session');
     assert.equal(c.stored.has('flappy-best'),false,'test-mode scores are never stored on the device');
     assert.equal(c.controller.game.score,score,'drawing never changes the run score');
   }
@@ -69,15 +71,20 @@ export async function checkTemporaryBest(){
   };
   assert.equal(storage.has('flappy-best'),false);assert.equal(storage.has('flabby-guest'),false);
   assert.equal(storage.get('unrelated-preference'),'keep','only this game’s obsolete score records are removed');
-  assert.equal(finish(40),40);assert.equal(finish(2),2,'guest flights do not keep historical BEST');
+  assert.equal(finish(40),40);assert.equal(finish(2),40,'guest BEST survives replay until page refresh');
+  c.controller.returnHome({immediate:true,silent:true});
+  assert.equal(finish(1),40,'returning to the menu cannot clear the guest session BEST');
+  assert.equal(finish(40),40);
+  assert.equal(c.elements.get('game').context.commands.some(q=>q.kind==='image'&&q.args[0]===224&&q.args[1]===1002),false,'tying guest BEST does not show NEW');
   await model.register('testbird123','Demo123','Demo123');
-  assert.equal(finish(3),3,'new account cannot inherit a guest or legacy score');
-  assert.equal(finish(1),3);assert.equal(model.current.highScore,3,'scorecard matches the active temporary account');
-  model.logout();assert.equal(finish(1),1,'logout cannot expose the previous account BEST');
+  assert.equal(finish(63),63,'new account cannot inherit a guest or legacy score');
+  assert.equal(finish(1),63);assert.equal(model.current.highScore,63,'scorecard matches the active temporary account');
+  model.logout();assert.equal(finish(1),40,'logout restores the separate guest session BEST, not the account BEST');
   await model.register('OtherPilot','Demo123','Demo123');assert.equal(finish(2),2,'different accounts have isolated BEST values');
-  await model.login('TESTBIRD123','Demo123');assert.equal(finish(1),3,'same-page login restores only that temporary account’s BEST');
+  await model.login('TESTBIRD123','Demo123');assert.equal(finish(1),63,'same-page login restores only that temporary account’s BEST');
   model=new SessionDemo({demoCount:0});c=await createClient({storage,sessionModel:model});
   assert.equal(model.accounts.size,0);assert.equal(model.current,null,'refresh deletes all accounts');
+  assert.equal(finish(1),1,'refresh resets the guest BEST as well');
   await model.register('testbird123','Demo123','Demo123');
   assert.equal(model.current.highScore,0);assert.equal(finish(1),1,'a refreshed account with the same username starts with a clean scorecard');
   assert.deepEqual([...storage],[['unrelated-preference','keep']],'completed runs never recreate persisted scores');

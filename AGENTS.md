@@ -78,7 +78,8 @@ that test data. Real authentication and database work are not authorized yet.
 - Preserve the user's detailed mockup requirements in `docs/account-ui-spec.md`.
 - While testing accounts are active, all scores are page-only, including the
   crash-screen BEST. BEST belongs to the current temporary account; guests retain
-  no BEST between flights. Refresh deletes accounts and scores even if the same
+  a separate BEST for the current page session, including replays and menu visits.
+  Refresh deletes accounts and scores even if the same
   username is registered again. Never restore the old device-wide score records.
 - Do not reintroduce proposal powerups, health, extra game text or other removed
   mechanics. Do not alter unrelated gameplay while implementing assignment setup.

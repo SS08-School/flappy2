@@ -31,7 +31,7 @@ let clock = 0, previous = performance.now(), landDistance = 0;
 const RENDER_INTERVAL = 1000 / 240;
 const FRAME_TOLERANCE = .25; // Avoid missing a refresh over sub-millisecond timestamp jitter.
 let nextFrameAt = previous + RENDER_INTERVAL;
-let previousBest = 0, finalScore = 0, newBest = false;
+let guestBest = 0, previousBest = 0, finalScore = 0, newBest = false;
 let scene = { phase: reducedMotion ? 'idle' : 'in', elapsed: 0 }, sceneBlack = reducedMotion ? 0 : 1;
 let readyAge = 0, readyExitAge = null, flapElapsed = Infinity;
 let pendingReadyFlap = false;
@@ -47,7 +47,7 @@ try {
   localStorage.removeItem('flappy-best');
   localStorage.removeItem('flabby-guest');
 } catch {}
-const accountBest=()=>gameUI?.model.current?.highScore??0;
+const sessionBest=()=>gameUI?.model.current?.highScore??guestBest;
 
 const game = new Game({ chunkPrefetch:createChunkPrefetch(), onEvent(type, data) {
   if (type === 'flap') audio.play('wing');
@@ -56,15 +56,18 @@ const game = new Game({ chunkPrefetch:createChunkPrefetch(), onEvent(type, data)
     // Ground-only crashes have no subsequent falling whistle.
     if (game.bird.y + game.bird.radius < game.ground) audio.play('die', DEATH_SOUND_DELAY);
     impact = captureImpact();
-    previousBest = accountBest(); finalScore = game.score; screen = 'hit'; updateControls();
+    previousBest = sessionBest(); finalScore = game.score; screen = 'hit'; updateControls();
   }
   if (type === 'score') {
     audio.play('point');
     canvas.setAttribute('aria-label', `Score ${data.score}. Tap, Space, W, or Up to flap.`);
   }
   if (type === 'over') {
-    if (!impact) { impact = captureImpact(); previousBest = accountBest(); }
+    if (!impact) { impact = captureImpact(); previousBest = sessionBest(); }
     screen = 'over'; finalScore = data.score; newBest = finalScore > previousBest;
+    // Guest runs share a BEST only for this document's lifetime. Menu visits,
+    // replay and account switches must not clear it or copy it into an account.
+    if(!gameUI?.model.current)guestBest=Math.max(guestBest,finalScore);
     gameUI?.model.finishFlight(finalScore);
     updateControls();
   }

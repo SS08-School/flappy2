@@ -70,7 +70,7 @@ export async function createClient({ reducedMotion = true, width = 480, height =
   const presentation=(await readFile(new URL('../public/bird-presentation.mjs',import.meta.url),'utf8')).replace(/^export /gm,'').replace(/\bclamp\b/g,'birdClamp');
   const medal=(await readFile(new URL('../public/medal-presentation.mjs',import.meta.url),'utf8')).replace(/^export /gm,'');
   const client=(await readFile(new URL('../public/game.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'');
-  const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
+  const controller=await new vm.Script(`(async()=>{${assets}\n${transitions}\nconst TIMING=TRANSITION_TIMING;\n${presentation}\n${medal}\n${client}\nreturn {game,prepareRun,returnHome,flap,resize,screen:()=>screen};})()`).runInNewContext(sandbox);
   await Promise.resolve();
   return {controller,elements,events,stored,images,timers,selection,backgrounds,rootStyle:document.documentElement.style,
     setSafeTop(value){safeTop=value;controller.resize();},

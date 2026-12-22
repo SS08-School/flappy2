@@ -80,8 +80,9 @@ Top 10/5/1 counters update at an eligible reset while the page remains open.
 Refreshing deletes all fake accounts, login, account stats and generated demo
 entries, then generates a new demo board. This intentionally provides no real
 shared accounts, cross-device leaderboard or permanent weekly rewards yet. The
-crash-screen BEST uses only the current temporary account's high score. Guests
-retain no BEST between flights, and older device-wide BEST records are removed
+crash-screen BEST uses the current temporary account's high score, or a separate
+guest BEST retained for the current page session. Replays and menu visits do not
+clear it; refresh does. Older device-wide BEST records are removed
 when the page loads. Ready has a bottom-left Back button, placed at the safe bottom
 of the ground on mobile, which disappears on the first flap. Successful registration/login plays
 point, and logout plays die. Other account-panel actions remain silent; leaderboard
@@ -192,7 +193,8 @@ The medal glimmer follows the supplied `17-57-55` capture: small, medium, large,
 
 BEST is page-only in testing mode. A refreshed account starts at zero even when
 its username matches an earlier session. Same-page login restores only that
-temporary account's score; signed-out runs do not save a BEST. Temporary account
+temporary account's score. Signed-out runs keep a separate in-memory BEST until
+refresh, without saving it on the device. Temporary account
 and leaderboard dialogs use the supplied custom sprites. There are no real accounts,
 powerups, unlocks, extra lives, downloaded graphics or fonts. Existing ignored
 database files remain untouched.
