@@ -11,7 +11,7 @@ export async function checkBackgroundJoins() {
       c.controller.prepareRun(); c.tick(.02);
       const tiles=c.elements.get('game').context.commands.filter(command=>command.kind==='image'&&command.args[3]===512);
       const base=night?292:0;
-      assert.ok(tiles.length>=2,'all supported frames exercise a background join');
+      assert.ok(tiles.length>=(c.controller.game.width>220?2:1),'wide frames exercise a background join; narrow portraits can fit inside the first tile');
       assert.equal(tiles[0].args[0],base);
       let covered=0;
       for(let i=0;i<tiles.length;i++) {

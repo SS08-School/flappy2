@@ -231,7 +231,7 @@ export async function checkPipeSampling() {
     for(const kind of ['classic','stationary-diagonal-tunnel','diagonal-rise']){
       const c=await createClient({width,height,dpr,random:()=>.5});c.controller.prepareRun();c.controller.flap();
       const game=c.controller.game;game.state='ready';
-      game.pipes=kind==='classic'?[{x:220,center:168,gap:100,width:52,level:1}]
+      game.pipes=kind==='classic'?[{x:Math.min(220,game.width-60),center:168,gap:100,width:52,level:1}]
         :createLevel3Chunk({x:0,ground:game.ground,kind,entryCenter:game.ground/2,referenceBirdX:game.bird.x,random:()=>.5}).pipes;
       let first,previous;const positions=new Set();
       for(let frame=0;frame<24;frame++){
@@ -302,7 +302,7 @@ export async function checkInputLatency() {
 
 export async function checkResponsiveClient() {
   for (const [displayWidth,displayHeight] of [[1920,1200],[1920,1080],[3440,1440],[1024,768],[390,844],[844,390]]) {
-    const width=Math.min(displayWidth,displayHeight*16/10), height=Math.min(displayHeight,displayWidth*16/10);
+    const width=Math.min(displayWidth,displayHeight*16/10), height=displayHeight;
     const c=await createClient({width,height}), game=c.controller.game;
     c.tick(.02);
     const context=c.elements.get('game').context;
@@ -314,8 +314,9 @@ export async function checkResponsiveClient() {
     };
     centered([702,182]);
     assert.ok(Math.abs(game.width/game.height-width/height)<1e-9,'game world follows the fitted frame aspect ratio');
-    assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),game.ground-36,'ready Back stays above the ground at every ratio');
-    assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),game.ground-60);
+    const hudRatio=Math.min(1,game.width/240);
+    assert.equal(parseFloat(c.elements.get('game-ui').style['--ready-back-y']),game.ground/hudRatio-36,'ready Back stays above the ground at every ratio');
+    assert.equal(parseFloat(c.elements.get('game-ui').style['--buttons-y']),game.ground/hudRatio-60);
     c.controller.prepareRun(); c.tick(.02); centered([584,116]);
     c.controller.flap(); game.score=33; game.hit(); game.end(); c.tick(.02); centered([0,516]);
     assert.equal(c.elements.get('play-controls').hidden,false,'replay remains available on each display shape');
@@ -368,7 +369,7 @@ export async function checkDeviceInvariantGameplay(){
   }
   const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('user-select:none')&&css.includes('-webkit-touch-callout:none')&&css.includes('touch-action:none'));
-  assert.ok(css.includes('height:min(100dvh,160dvw)')&&css.includes('width:min(100dvw,160dvh)'),'both display orientations obey the 16:10 cap');
+  assert.ok(css.includes('height:100dvh')&&css.includes('width:min(100dvw,160dvh)'),'portrait fills its height while landscape stays capped at 16:10');
   return 'Device invariance: seeded level 3 layouts, moving-pipe poses, collisions and live rotations match across phone and desktop views; mobile selection, scrolling and callouts are blocked.';
 }
 
@@ -576,11 +577,16 @@ export async function checkFullscreenButton(){
 }
 
 export async function checkMobileRendering(){
-  const c=await createClient({coarsePointer:true,dpr:3,width:390,height:624,random:()=>.8});
+  const c=await createClient({coarsePointer:true,dpr:3,width:390,height:844,random:()=>.8});
   c.tick(1/60);
   assert.equal(c.elements.get('game').contextOptions.alpha,false,'the fully painted game does not request an unnecessary alpha surface');
-  assert.equal(c.rootStyle['--edge-sky'],'rgb(78,192,202)');
-  assert.equal(c.rootStyle['--edge-ground'],'rgb(222,216,149)');
+  assert.equal(c.elements.get('game').height,1266,'canvas covers full portrait height, including the ground');
+  const ui=c.elements.get('game-ui').style,uiScale=Number(ui['--ui-scale']);
+  assert.equal(uiScale,390/240,'portrait dialogs remain fitted to the available width');
+  const groundY=336*(844/384),playBottom=(parseFloat(ui['--buttons-y'])+70)*uiScale;
+  assert.ok(playBottom<groundY&&groundY-playBottom<20,'complete Play/Leaderboard buttons sit close above the lower ground edge');
+  const backBottom=(parseFloat(ui['--ready-back-y'])+28)*uiScale;
+  assert.ok(backBottom<groundY&&groundY-backBottom<10,'ready Back sits close to the lower ground edge');
   assert.equal(c.backgrounds.length,1);
   const background=c.backgrounds[0],paintCount=background.context.renderCount;
   for(let i=0;i<30;i++)c.tick(1/120);
@@ -588,7 +594,7 @@ export async function checkMobileRendering(){
   c.controller.prepareRun();c.controller.flap();
   for(let i=0;i<15;i++){c.tick(1/120);if(i%5===0)c.controller.flap();}
   assert.equal(background.context.renderCount,paintCount+1,'night scenery replaces the day cache only once across repeated flaps');
-  assert.equal(c.rootStyle['--edge-sky'],'rgb(0,135,147)','the decorative top matches the selected night background');
+  assert.equal(background.context.commands.find(q=>q.kind==='fill').color,'#008793','night changes the actual full-height sky');
   c.resize(844,527.5);c.tick(1/120);
   assert.equal(c.backgrounds.length,1,'rotation reuses a single bounded backdrop');
   assert.equal(background.context.renderCount,paintCount+2,'rotation rebuilds scenery for the new uniform scale');

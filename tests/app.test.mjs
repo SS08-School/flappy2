@@ -52,7 +52,7 @@ test('fullscreen and F11 retain immediate input after repeated display changes',
 test('manual F11 requests full-display fullscreen without changing game input', checkManualFullscreen);
 test('fullscreen sprite requests the API without flapping and mobile rendering stays bounded',checkFullscreenButton);
 
-test('mobile scenery is cached and portrait extensions match the supplied sky and sand',checkMobileRendering);
+test('mobile scenery is cached and portrait fills the screen with fitted edge controls',checkMobileRendering);
 test('background and frozen tabs cannot pause or rescue a flight',checkBackgroundPlay);
 test('mobile long presses cannot select the game or break touch controls',checkMobileSelection);
 test('random level 3 difficulty chunks and collisions', checkDifficulty);

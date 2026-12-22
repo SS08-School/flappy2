@@ -119,7 +119,7 @@ with only its middle shortened.
 
 ## Reference measurements
 
-The game uses the same **384-native-pixel-high gameplay world** and ground at y=336 on every device. Only horizontal camera framing and a single uniform display scale change. The frame is capped at **16:10 in either orientation**, with centered bars when a display is wider or taller. Phones support both portrait and landscape; rotation refits the screen without pausing, restarting, moving the bird vertically, or refitting pipe geometry. Visible world width ranges from 240 to 614.4 native pixels. The **288 × 384** reference still defines all sprite and UI measurements; artwork is never stretched along one axis.
+The game uses the same **384-native-pixel-high gameplay world** and ground at y=336 on every device. Only horizontal camera framing and a single uniform gameplay display scale change. Landscape width is capped at **16:10**, with centered side bars on wider displays; portrait uses the full screen height. Rotation refits the screen without pausing, restarting, moving the bird vertically, or refitting pipe geometry. Visible world width reaches 614.4 native pixels in landscape and follows the actual portrait ratio. The **288 × 384** reference still defines sprite and UI measurements; narrow-screen UI fits within 240 native units of width, and artwork is never stretched along one axis.
 
 Continue development on `main`. The `Flappy-Bird-Original-Mobile-Version-11-23-2026` branch preserves the original mobile version and must remain unchanged.
 
@@ -195,12 +195,16 @@ database files remain untouched.
 
 ## Verify
 
-Tall phones extend the supplied sky and sand colors above and below the capped
-16:10 portrait playfield, including its fades, flashes and day/night changes.
-No sprites or gameplay coordinates are stretched to fill that decorative space.
+Portrait fills the actual viewport height, including pipe shafts and the ground;
+there are no separate decorative bands above/below a smaller game canvas. The
+landscape width is capped at 16:10. Gameplay uses one uniform display scale and
+the same 384-unit vertical physics space on every device. Narrow portrait UI is
+fitted separately so titles, scorecards and complete buttons remain on screen.
+Mobile Account/fullscreen controls respect the top/side safe areas; Play,
+Leaderboard and ready Back sit close above the ground instead of being clipped.
 The fullscreen sprite hides during active flights and falling, returning when the
-run ends only if the browser supports page fullscreen. The 16:10 cap applies in
-both orientations. Mobile rendering uses an opaque canvas capped at 1.5 backing pixels per
+run ends only if the browser supports page fullscreen. Mobile rendering uses an
+opaque canvas capped at 1.5 backing pixels per
 CSS pixel and caches the stationary skyline until its size or day/night changes.
 Flaps still apply on pointerdown; rendering never waits for touch release.
 
@@ -210,6 +214,10 @@ arrive on a fresh page load after deployment; fully close and reopen an already
 running Home Screen app to load them. No reinstall is needed for ordinary code
 updates. iOS controls the Home indicator; this web app cannot force it to auto-hide.
 Actual iPhone frame pacing and safe-area appearance still require device testing.
+WebKit [bug 273336](https://bugs.webkit.org/show_bug.cgi?id=273336) reports missed
+canvas refreshes on real touches, including iOS 26. This remains a possible source
+of tap hitches even when input handlers and simulation respond immediately;
+desktop emulation cannot prove that browser-level issue is gone on an iPhone.
 
 ```sh
 npm test

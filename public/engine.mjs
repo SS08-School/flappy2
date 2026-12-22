@@ -8,14 +8,14 @@ export const LEVEL2_PHYSICS = { gap:108, minCenter:100, maxCenter:236, speed:36 
 
 export function viewportLayout(width, height) {
   const pixelsWide=Math.max(1,Math.min(width,height*METRICS.maxAspectRatio));
-  const pixelsHigh=Math.max(1,Math.min(height,width*METRICS.maxAspectRatio));
+  const pixelsHigh=Math.max(1,height);
   const scale=pixelsHigh/METRICS.height;
   return {scale,width:pixelsWide/scale,height:METRICS.height,pixelsWide,pixelsHigh};
 }
 
 export class Game {
   constructor({ width = METRICS.width, height = METRICS.height, random = Math.random, onEvent = () => {}, chunkPrefetch = null } = {}) {
-    this.width = Math.max(METRICS.height/METRICS.maxAspectRatio,Math.min(maxWorldWidth,width)); this.height = METRICS.height; this.random = random; this.onEvent = onEvent;
+    this.width = Math.max(1,Math.min(maxWorldWidth,width)); this.height = METRICS.height; this.random = random; this.onEvent = onEvent;
     this.chunkPrefetch=chunkPrefetch;this.reset();
   }
   get ground() { return this.height - METRICS.groundHeight; }
@@ -37,7 +37,7 @@ export class Game {
     // Only the horizontal camera framing changes with device shape.
     // Keep every vertical position, collision opening and rail unchanged.
     const oldX=this.bird.x;
-    this.width=Math.max(METRICS.height/METRICS.maxAspectRatio,Math.min(maxWorldWidth,width));
+    this.width=Math.max(1,Math.min(maxWorldWidth,width));
     this.bird.x=birdX(this.width);
     const shift=this.bird.x-oldX;
     if(this.nextChunkX!==null)this.nextChunkX+=shift;

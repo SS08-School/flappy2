@@ -60,8 +60,9 @@ export function checkEngine() {
     assert.ok(Math.abs(view.width * view.scale - view.pixelsWide) < .001);
     assert.ok(Math.abs(view.height * view.scale - view.pixelsHigh) < .001);
     assert.equal(view.height,METRICS.height);
-    assert.ok(view.width>=240-.001&&view.width<=614.4+.001);
-    assert.ok(Math.max(view.pixelsWide/view.pixelsHigh,view.pixelsHigh/view.pixelsWide)<=1.6+1e-9);
+    assert.ok(view.width>0&&view.width<=614.4+.001);
+    assert.equal(view.pixelsHigh,height,'portrait uses the entire viewport height instead of letterboxing');
+    assert.ok(view.pixelsWide/view.pixelsHigh<=1.6+1e-9,'landscape width stays capped at 16:10');
   }
   game.start();
   const pump = () => { game.bird.y = 188; game.bird.vy = 0; game.update(PHYSICS.step); };

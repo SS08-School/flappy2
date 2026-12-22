@@ -166,7 +166,7 @@ export async function checkLevel2Rendering(){
   for(const [width,height,dpr] of [[480,640,1],[1233,980,1],[1920,1200,2],[390,844,3]]){
     const c=await createClient({width,height,dpr}),game=c.controller.game;
     c.controller.prepareRun();c.controller.flap();game.score=5;game.activateDifficulty();game.pipes=[];game.classicSpawned=5;game.nextPipeAt=Infinity;
-    game.spawnPipe(200,2);const pipe=game.pipes[0],tops=[];
+    game.spawnPipe(Math.min(200,game.width-60),2);const pipe=game.pipes[0],tops=[];
     for(let frame=0;frame<64;frame++){
       // Isolate raster movement from the bird hitting a newly full-range gate.
       // Actual flap-controlled passage is covered by checkLevel2Flights.

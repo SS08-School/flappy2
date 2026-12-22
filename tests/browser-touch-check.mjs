@@ -48,9 +48,16 @@ try{
   await command('Page.navigate',{url:base});
   await until(`document.getElementById('account-button')&&!document.getElementById('account-button').hidden&&!document.getElementById('account-button').disabled`,'Game did not load');
   const layout=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return{background:getComputedStyle(document.body).backgroundImage,frame:[r.width,r.height],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],viewport:[innerWidth,innerHeight]};})()`);
-  assert.ok(layout.background.includes('rgb(78, 192, 202)')&&layout.background.includes('rgb(222, 216, 149)'),'Tall phone uses original sky/sand instead of black top/bottom bars');
-  assert.equal(layout.frame[1]/layout.frame[0],1.6,'phone keeps the existing maximum portrait frame');
-  assert.deepEqual(layout.scroll,layout.viewport,'decorative extensions never add page scrolling');results.push('Tall phone has sky/sand extensions and no document scrolling');
+  assert.deepEqual(layout.frame,layout.viewport,'portrait game canvas fills the actual viewport, without decorative top/bottom bands');
+  assert.deepEqual(layout.scroll,layout.viewport,'portrait layout never adds page scrolling');
+  const controls=await evaluate(`(()=>{const a=document.getElementById('account-button').getBoundingClientRect(),p=document.getElementById('play-controls').getBoundingClientRect();return{account:a.top,play:p.bottom,ground:innerHeight*336/384};})()`);
+  assert.ok(controls.account>=0&&controls.account<20,'Account is near the top edge, not inset by portrait letterboxing');
+  assert.ok(controls.play<controls.ground&&controls.ground-controls.play<20,'Play/Leaderboard sit near the actual lower ground edge with complete borders');results.push('Portrait fills the screen, edge controls fit, and no page scrolling occurs');
+  const safeAreas=await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}}).then(()=>true).catch(()=>false);
+  if(safeAreas){
+    const safeTop=await evaluate(`document.getElementById('account-button').getBoundingClientRect().top`);
+    assert.ok(safeTop>=59&&safeTop<75,'Account stays close to, but outside, an emulated iPhone top safe area');results.push('Account respects the iPhone top safe area');
+  }
   if(process.env.TOUCH_TEST_SCREENSHOT){const image=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.TOUCH_TEST_SCREENSHOT,Buffer.from(image.data,'base64'));}
   await evaluate(`Object.defineProperty(document,'fullscreenEnabled',{configurable:true,value:false});`);
   await until(`document.getElementById('fullscreen-button').hidden`,'Unsupported fullscreen button did not hide');
@@ -89,8 +96,20 @@ try{
   const field=await evaluate(`(()=>{const r=document.getElementById('game').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*.45};})()`);
   await tapAt(field.x,field.y);assert.equal(await evaluate(`document.getElementById('ready-back').hidden`),true);results.push('Native gameplay tap still flaps');
   assert.equal(await evaluate(`document.getElementById('fullscreen-button').hidden`),true,'Fullscreen sprite must disappear during the native-touch flight');results.push('Fullscreen sprite hides during flight');
+  const lowerPixels=await evaluate(`(()=>{const c=document.getElementById('game'),y=Math.ceil(c.height*.94),data=c.getContext('2d').getImageData(0,y,c.width,c.height-y).data;let white=0;for(let i=0;i<data.length;i+=4)if(data[i]>245&&data[i+1]>245&&data[i+2]>245)white++;return{white,bottom:Array.from(data.slice(-4))};})()`);
+  assert.equal(lowerPixels.white,0,'active flight has no stray white artwork below the ground');
+  assert.deepEqual(lowerPixels.bottom,[222,216,149,255],'the actual ground sand reaches the bottom of the portrait canvas');results.push('Active flight has continuous sand and no white artwork below ground');
   await until(`!document.getElementById('play-controls').hidden&&!document.getElementById('play-button').disabled`,'Run did not finish');
   await tap('play-button');await until(`!document.getElementById('ready-back').hidden&&!document.getElementById('ready-back').disabled`,'Native Replay failed');results.push('Native Replay tap works');
+  await command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:3,mobile:true,screenWidth:844,screenHeight:390});
+  await until(`Math.abs(document.getElementById('game-frame').getBoundingClientRect().width-624)<1`,'Landscape did not refit to the 16:10 maximum');
+  const landscape=await evaluate(`(()=>{const r=document.getElementById('game-frame').getBoundingClientRect();return[r.width,r.height,r.top,document.getElementById('ready-back').hidden];})()`);
+  assert.deepEqual(landscape,[624,390,0,false],'rotation retains Ready, full height, and the landscape width cap');results.push('Phone rotation refits to 16:10 landscape without resetting the screen');
+  if(safeAreas){
+    await command('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:21,left:59,right:59}});
+    const leftInset=await evaluate(`document.getElementById('ready-back').getBoundingClientRect().left-document.getElementById('game-frame').getBoundingClientRect().left`);
+    assert.ok(leftInset>0&&leftInset<8,'landscape side bars already clear the notch, so Back does not get a duplicate safe-area margin');results.push('Landscape controls stay near frame edges without duplicate safe-area padding');
+  }
   const clicks=await evaluate('touchClicks');assert.ok(clicks.length>0&&clicks.every(event=>event.trusted),'Button actions must come from trusted browser clicks');
   console.log(JSON.stringify({passed:results,trustedClicks:clicks.length}));
 }finally{
